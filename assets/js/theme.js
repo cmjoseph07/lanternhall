@@ -1,5 +1,6 @@
 ;(() => {
   const root = document.documentElement
+  const titleBar = document.querySelector("meta[name=theme-color]")
   const systemDark = matchMedia("(prefers-color-scheme: dark)")
   const choices = ["system", "light", "dark"]
 
@@ -8,6 +9,7 @@
     const mode = choice === "system" ? (systemDark.matches ? "dark" : "light") : choice
     root.setAttribute("data-theme", `lanternhall-${mode}`)
     root.setAttribute("data-theme-choice", choice)
+    titleBar.content = getComputedStyle(root).getPropertyValue("--color-base-100")
   }
 
   // Reading `localStorage` throws when the browser blocks site storage, and writing

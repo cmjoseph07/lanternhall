@@ -23,13 +23,17 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
       }
     }
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-theme"] });
+  window.__look = () => {
+    const probe = document.createElement("div");
+    probe.style.color = document.querySelector("meta[name=theme-color]")?.content;
+    return {
+      theme: document.documentElement.getAttribute("data-theme"),
+      background: getComputedStyle(document.documentElement).backgroundColor,
+      titleBar: probe.style.color
+    };
+  };
   window.__firstFrame = new Promise((resolve) => {
-    requestAnimationFrame(() => {
-      resolve({
-        theme: document.documentElement.getAttribute("data-theme"),
-        background: getComputedStyle(document.documentElement).backgroundColor
-      });
-    });
+    requestAnimationFrame(() => resolve(window.__look()));
   });
   """
 
@@ -117,6 +121,19 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
     |> assert_first_frame(@dark)
     |> assert_has("[data-phx-main].phx-connected")
     |> assert_pressed("system")
+  end
+
+  test "an installed window's title bar takes the page's background as the theme changes",
+       %{conn: conn} do
+    conn
+    |> visit(~p"/")
+    |> assert_has("[data-phx-main].phx-connected")
+    |> choose_theme("light")
+    |> assert_has("html[data-theme=#{@light}]")
+    |> Playwright.evaluate("window.__look()", &assert_look(&1, @light))
+    |> choose_theme("dark")
+    |> assert_has("html[data-theme=#{@dark}]")
+    |> Playwright.evaluate("window.__look()", &assert_look(&1, @dark))
   end
 
   test "a light or dark choice ignores the operating system's color scheme", %{conn: conn} do
@@ -504,9 +521,12 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
   defp assert_first_frame(conn, theme) do
     conn
     |> Playwright.evaluate("window.__themeLog", fn log -> assert log == [theme] end)
-    |> Playwright.evaluate("window.__firstFrame", fn frame ->
-      assert frame == %{"theme" => theme, "background" => @background[theme]}
-    end)
+    |> Playwright.evaluate("window.__firstFrame", &assert_look(&1, theme))
+  end
+
+  defp assert_look(look, theme) do
+    background = @background[theme]
+    assert look == %{"theme" => theme, "background" => background, "titleBar" => background}
   end
 
   defp assert_pages_contrast(conn, theme),
