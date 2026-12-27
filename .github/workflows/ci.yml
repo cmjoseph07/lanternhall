@@ -102,7 +102,7 @@ jobs:
         id: plt
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: priv/plts
+          path: .plts
           key: plt-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock') }}
           restore-keys: plt-${{ steps.versions.outputs.key }}-
 
@@ -113,7 +113,7 @@ jobs:
         if: steps.plt.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: priv/plts
+          path: .plts
           key: plt-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock') }}
 
       - name: Dialyzer
