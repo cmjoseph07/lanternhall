@@ -53,7 +53,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # Full history for gitleaks.
           fetch-depth: 0
 
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
@@ -61,7 +60,12 @@ jobs:
           version: 2026.11.7
 
       - name: Secret scan
-        run: gitleaks git --redact --no-banner --verbose
+        run: |
+          if [ "$(git rev-parse --is-shallow-repository)" != "false" ]; then
+            echo "::error::the secret scan needs the full git history: set fetch-depth to 0 on this job's checkout"
+            exit 1
+          fi
+          gitleaks git --redact --no-banner --verbose
 
       - name: Read toolchain versions
         id: versions
