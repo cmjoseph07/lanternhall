@@ -81,7 +81,7 @@ jobs:
           path: |
             deps
             _build
-          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock') }}
+          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
           restore-keys: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-
 
       - name: Install Hex and rebar3
@@ -103,7 +103,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .plts
-          key: plt-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock') }}
+          key: plt-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs') }}
           restore-keys: plt-${{ steps.versions.outputs.key }}-
 
       - name: Build Dialyzer PLT
@@ -114,7 +114,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .plts
-          key: plt-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock') }}
+          key: ${{ steps.plt.outputs.cache-primary-key }}
 
       - name: Dialyzer
         run: mix dialyzer --format github
@@ -149,7 +149,7 @@ jobs:
           path: |
             deps
             _build
-          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock') }}
+          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
           restore-keys: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-
 
       - name: Install Hex and rebar3
@@ -218,7 +218,7 @@ jobs:
           path: |
             deps
             _build
-          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock') }}
+          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
           restore-keys: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-
 
       - name: Install Hex and rebar3
