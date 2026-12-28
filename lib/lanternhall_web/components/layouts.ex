@@ -64,7 +64,7 @@ defmodule LanternhallWeb.Layouts do
         hidden
       >
         Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
+        <.icon name="hero-arrow-path-micro" class="ml-1 size-4 motion-safe:animate-spin" />
       </.flash>
 
       <.flash
@@ -79,7 +79,7 @@ defmodule LanternhallWeb.Layouts do
         hidden
       >
         Attempting to reconnect
-        <.icon name="hero-arrow-path" class="ml-1 size-3 motion-safe:animate-spin" />
+        <.icon name="hero-arrow-path-micro" class="ml-1 size-4 motion-safe:animate-spin" />
       </.flash>
     </div>
     """
