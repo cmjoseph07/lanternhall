@@ -35,11 +35,11 @@ defmodule LanternhallWeb.CoreComponents do
       :if={msg = render_slot(@inner_block) || Phoenix.Flash.get(@flash, @kind)}
       id={@id}
       phx-click={JS.push("lv:clear-flash", value: %{key: @kind}) |> hide("##{@id}")}
-      class="w-80 sm:w-96 max-w-80 sm:max-w-96"
+      class="w-80 max-w-full sm:w-96"
       {@rest}
     >
       <div class={[
-        "alert text-wrap",
+        "alert text-wrap wrap-anywhere",
         @kind == :info && "alert-info",
         @kind == :error && "alert-error"
       ]}>
@@ -49,7 +49,6 @@ defmodule LanternhallWeb.CoreComponents do
           <p :if={@title} class="font-semibold">{@title}</p>
           <p>{msg}</p>
         </div>
-        <div class="flex-1" />
         <button
           type="button"
           class="group self-start cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"

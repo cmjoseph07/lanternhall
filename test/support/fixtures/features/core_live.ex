@@ -12,7 +12,7 @@ defmodule Lanternhall.Fixtures.Features.CoreLive do
       if Map.has_key?(params, "flashes") do
         socket
         |> put_flash(:info, "Fixture info flash")
-        |> put_flash(:error, "Fixture error flash")
+        |> put_flash(:error, "Fixture error flash: /home/someone/.config/lanternhall/config.exs")
       else
         socket
       end

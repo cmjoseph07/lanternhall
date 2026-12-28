@@ -15,12 +15,15 @@ defmodule LanternhallWeb.E2E.Platform.FlashTest do
       header: box("header"),
       toggle: box("#theme-toggle"),
       info: box("#flash-info"),
-      error: box("#flash-error")
+      error: box("#flash-error"),
+      closeInsets: ["#flash-info", "#flash-error"].map(
+        (flash) => box(flash)[2] - box(`${flash} button[aria-label=Close]`)[2]
+      )
     };
   })()
   """
 
-  for width <- [1024, 1920] do
+  for width <- [320, 1024, 1920] do
     test "flashes stack below the top bar at #{width} px, aligned with its controls",
          %{conn: conn} do
       conn
@@ -35,6 +38,9 @@ defmodule LanternhallWeb.E2E.Platform.FlashTest do
         refute overlap?(header, error), "the error flash covers the top bar: #{inspect(boxes)}"
         assert Enum.at(info, 2) == Enum.at(toggle, 2)
         assert Enum.at(error, 2) == Enum.at(toggle, 2)
+
+        [info_inset, error_inset] = boxes["closeInsets"]
+        assert error_inset == info_inset, "the long path moves Close: #{inspect(boxes)}"
       end)
       |> Playwright.click("#theme-toggle button[data-phx-theme=light]")
       |> assert_has("html[data-theme=lanternhall-light]")
