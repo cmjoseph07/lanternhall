@@ -4,6 +4,7 @@
 # It holds no secrets: credentials live encrypted in the database.
 import Config
 
+# Keep one :install block: Config.config/3 silently merges in a later one, whose values win.
 config :lanternhall, :install,
   # :personal or :work; decides which optional modules may be enabled.
   kind: :work,

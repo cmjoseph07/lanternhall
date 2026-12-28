@@ -315,6 +315,34 @@ defmodule Lanternhall.Platform.ConfigTest do
                 ]}
     end
 
+    test "an install block set twice in one config call names :install, then the other keys",
+         %{tmp_dir: tmp_dir} do
+      install = inspect(valid_install())
+      body = "config :lanternhall, repo: [], install: #{install}, install: #{install}\n"
+
+      assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
+               {:error,
+                [
+                  {:install, "is set more than once"},
+                  {"config :lanternhall, :repo",
+                   "is not allowed; the file holds only config :lanternhall, :install"}
+                ]}
+    end
+
+    test "another key set twice in one config call is named once", %{tmp_dir: tmp_dir} do
+      body = """
+      config :lanternhall, :install, #{inspect(valid_install())}
+      config :lanternhall, repo: 1, repo: 2
+      """
+
+      assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
+               {:error,
+                [
+                  {"config :lanternhall, :repo",
+                   "is not allowed; the file holds only config :lanternhall, :install"}
+                ]}
+    end
+
     test "an install block that is not a keyword list names :install", %{tmp_dir: tmp_dir} do
       path = write_config(tmp_dir, "config :lanternhall, :install, \"personal\"\n")
 

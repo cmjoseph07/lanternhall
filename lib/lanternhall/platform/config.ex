@@ -230,21 +230,29 @@ defmodule Lanternhall.Platform.Config do
           call <- other_calls(app, entries),
           do: {call, "is not allowed; the file holds only config :lanternhall, :install"}
 
-    install = get_in(configs, [:lanternhall, :install])
+    {install, rest} = configs |> Keyword.get(:lanternhall, []) |> Keyword.pop_first(:install)
 
-    missing =
-      if install == nil,
-        do: [{:install, "is missing; the file must set config :lanternhall, :install"}],
-        else: []
+    install_errors =
+      cond do
+        Keyword.has_key?(rest, :install) ->
+          [{:install, "is set more than once"}]
 
-    case missing ++ others do
+        install == nil ->
+          [{:install, "is missing; the file must set config :lanternhall, :install"}]
+
+        true ->
+          []
+      end
+
+    case install_errors ++ others do
       [] -> {:ok, install}
       errors -> {:error, errors}
     end
   end
 
   defp other_calls(:lanternhall, entries) do
-    for key <- Keyword.keys(entries) -- [:install], do: "config :lanternhall, #{inspect(key)}"
+    for key <- Enum.uniq(Keyword.keys(entries)) -- [:install],
+        do: "config :lanternhall, #{inspect(key)}"
   end
 
   defp other_calls(app, _entries), do: ["config #{inspect(app)}"]
