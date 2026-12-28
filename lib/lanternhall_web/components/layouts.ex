@@ -55,7 +55,7 @@ defmodule LanternhallWeb.Layouts do
       <.flash
         id="client-error"
         kind={:error}
-        title="We can't find the internet"
+        title="Can't reach Lanternhall"
         phx-disconnected={
           show(".phx-client-error #client-error")
           |> JS.remove_attribute("hidden", to: ".phx-client-error #client-error")
@@ -70,7 +70,7 @@ defmodule LanternhallWeb.Layouts do
       <.flash
         id="server-error"
         kind={:error}
-        title="Something went wrong!"
+        title="This page ran into an error"
         phx-disconnected={
           show(".phx-server-error #server-error")
           |> JS.remove_attribute("hidden", to: ".phx-server-error #server-error")
