@@ -26,6 +26,9 @@ const browser = await chromium.launch()
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 })
 
+  // Chromium refuses to capture a page before its first frame (https://github.com/microsoft/playwright/issues/44327).
+  await page.evaluate(() => new Promise(requestAnimationFrame))
+
   for (const { name, size, markSize, background } of pngs) {
     const edge = Math.round(size * markSize)
     const inset = (size - edge) / 2
