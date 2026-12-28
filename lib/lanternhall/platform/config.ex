@@ -2,8 +2,9 @@ defmodule Lanternhall.Platform.Config do
   @moduledoc """
   Problems are data until that single raise: `path/1` and `check/3` return
   `{:error, [{key, reason}]}`, where `key` is the config key, the environment variable
-  to set, the file path for problems with the file itself, or "the feature registry" for
-  problems with the registry.
+  to set, the file path for problems with the file itself, the `config` call for an entry
+  outside the install block (`config :logger`), or "the feature registry" for problems
+  with the registry.
   """
 
   alias Lanternhall.Platform.Features
@@ -226,8 +227,8 @@ defmodule Lanternhall.Platform.Config do
   defp extract_install({:ok, configs}) do
     others =
       for {app, entries} <- configs,
-          key <- if(app == :lanternhall, do: Keyword.keys(entries) -- [:install], else: [app]),
-          do: {key, "is not allowed; the file holds only config :lanternhall, :install"}
+          call <- other_calls(app, entries),
+          do: {call, "is not allowed; the file holds only config :lanternhall, :install"}
 
     install = get_in(configs, [:lanternhall, :install])
 
@@ -241,6 +242,12 @@ defmodule Lanternhall.Platform.Config do
       errors -> {:error, errors}
     end
   end
+
+  defp other_calls(:lanternhall, entries) do
+    for key <- Keyword.keys(entries) -- [:install], do: "config :lanternhall, #{inspect(key)}"
+  end
+
+  defp other_calls(app, _entries), do: ["config #{inspect(app)}"]
 
   defp validate(install, env, features) do
     if Keyword.keyword?(install) do

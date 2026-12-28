@@ -277,24 +277,30 @@ defmodule Lanternhall.Platform.ConfigTest do
                 [{:install, "is missing; the file must set config :lanternhall, :install"}]}
     end
 
-    test "other config apps and keys are refused by name", %{tmp_dir: tmp_dir} do
+    test "other config apps and keys are refused, each named as a config call",
+         %{tmp_dir: tmp_dir} do
       body = """
       config :lanternhall, :install, #{inspect(valid_install())}
       config :lanternhall, :repo, []
+      config :lanternhall, Lanternhall.Repo, pool_size: 1
       config :logger, level: :debug
       """
 
       assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
                {:error,
                 [
-                  {:repo, "is not allowed; the file holds only config :lanternhall, :install"},
-                  {:logger, "is not allowed; the file holds only config :lanternhall, :install"}
+                  {"config :lanternhall, :repo",
+                   "is not allowed; the file holds only config :lanternhall, :install"},
+                  {"config :lanternhall, Lanternhall.Repo",
+                   "is not allowed; the file holds only config :lanternhall, :install"},
+                  {"config :logger",
+                   "is not allowed; the file holds only config :lanternhall, :install"}
                 ]}
     end
 
     test "a file with other keys and no install block names both", %{tmp_dir: tmp_dir} do
       body = """
-      config :lanternhall, :repo, []
+      config :lanternhall, port: 4100
       config :logger, level: :debug
       """
 
@@ -302,8 +308,10 @@ defmodule Lanternhall.Platform.ConfigTest do
                {:error,
                 [
                   {:install, "is missing; the file must set config :lanternhall, :install"},
-                  {:repo, "is not allowed; the file holds only config :lanternhall, :install"},
-                  {:logger, "is not allowed; the file holds only config :lanternhall, :install"}
+                  {"config :lanternhall, :port",
+                   "is not allowed; the file holds only config :lanternhall, :install"},
+                  {"config :logger",
+                   "is not allowed; the file holds only config :lanternhall, :install"}
                 ]}
     end
 
