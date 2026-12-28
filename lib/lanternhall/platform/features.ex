@@ -166,7 +166,7 @@ defmodule Lanternhall.Platform.Features do
   end
 
   @shapes [
-    id: "an atom",
+    id: "an atom other than nil, true or false",
     kind: ":core, :personal or :work",
     depends_on: "a list of feature ids",
     config_keys:
@@ -185,7 +185,7 @@ defmodule Lanternhall.Platform.Features do
     end)
   end
 
-  defp valid_shape?(:id, id), do: is_atom(id)
+  defp valid_shape?(:id, id), do: is_atom(id) and id not in [nil, true, false]
   defp valid_shape?(:kind, kind), do: kind in [:core, :personal, :work]
   defp valid_shape?(:depends_on, ids), do: list_of?(ids, &is_atom/1)
 

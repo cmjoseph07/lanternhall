@@ -72,13 +72,26 @@ defmodule Lanternhall.Platform.FeaturesTest do
                {:error,
                 [
                   {"the feature registry",
-                   ~s(has Lanternhall.Fixtures.Features.Invalid.BadShapes.id/0 return "fixture_bad_shapes"; it must be an atom)},
+                   ~s(has Lanternhall.Fixtures.Features.Invalid.BadShapes.id/0 return "fixture_bad_shapes"; it must be an atom other than nil, true or false)},
                   {"the feature registry",
                    "has Lanternhall.Fixtures.Features.Invalid.BadShapes.kind/0 return :home; it must be :core, :personal or :work"},
                   {"the feature registry",
                    "has Lanternhall.Fixtures.Features.Invalid.BadShapes.depends_on/0 return :fixture_core; it must be a list of feature ids"},
                   {"the feature registry",
                    "has Lanternhall.Fixtures.Features.Invalid.BadShapes.config_keys/0 return [fixture_bad: :not_a_function]; it must be a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"}
+                ]}
+    end
+
+    test "refuses nil, true and false as a feature id" do
+      assert Features.validate([Invalid.NilId, Invalid.TrueId, Invalid.FalseId]) ==
+               {:error,
+                [
+                  {"the feature registry",
+                   "has Lanternhall.Fixtures.Features.Invalid.NilId.id/0 return nil; it must be an atom other than nil, true or false"},
+                  {"the feature registry",
+                   "has Lanternhall.Fixtures.Features.Invalid.TrueId.id/0 return true; it must be an atom other than nil, true or false"},
+                  {"the feature registry",
+                   "has Lanternhall.Fixtures.Features.Invalid.FalseId.id/0 return false; it must be an atom other than nil, true or false"}
                 ]}
     end
 

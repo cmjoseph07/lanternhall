@@ -301,15 +301,13 @@ defmodule Lanternhall.Platform.Config do
     do: {:error, "must be an integer from 1024 to 65535, got #{inspect(port)}"}
 
   defp validate_value(:modules, modules) do
-    cond do
-      not (is_list(modules) and not List.improper?(modules) and Enum.all?(modules, &is_atom/1)) ->
-        {:error, "must be a list of module ids (atoms), got #{inspect(modules)}"}
-
-      duplicate = List.first(modules -- Enum.uniq(modules)) ->
-        {:error, "lists #{inspect(duplicate)} more than once"}
-
-      true ->
-        {:ok, modules}
+    if is_list(modules) and not List.improper?(modules) and Enum.all?(modules, &is_atom/1) do
+      case modules -- Enum.uniq(modules) do
+        [] -> {:ok, modules}
+        [duplicate | _] -> {:error, "lists #{inspect(duplicate)} more than once"}
+      end
+    else
+      {:error, "must be a list of module ids (atoms), got #{inspect(modules)}"}
     end
   end
 

@@ -370,6 +370,13 @@ defmodule Lanternhall.Platform.ConfigTest do
       assert errors_for(tmp_dir, install) == [{:modules, "lists :habits more than once"}]
     end
 
+    test "modules must not list nil or false twice", %{tmp_dir: tmp_dir} do
+      for id <- [nil, false] do
+        install = Keyword.put(valid_install(), :modules, [id, id])
+        assert errors_for(tmp_dir, install) == [{:modules, "lists #{inspect(id)} more than once"}]
+      end
+    end
+
     test "time_zone must be a zone known to tz", %{tmp_dir: tmp_dir} do
       install = Keyword.put(valid_install(), :time_zone, "Mars/Olympus_Mons")
 
