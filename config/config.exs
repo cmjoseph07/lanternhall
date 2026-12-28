@@ -2,7 +2,7 @@ import Config
 
 config :lanternhall,
   ecto_repos: [Lanternhall.Repo],
-  generators: [timestamp_type: :utc_datetime]
+  generators: [timestamp_type: :utc_datetime_usec]
 
 config :lanternhall,
        :features,
