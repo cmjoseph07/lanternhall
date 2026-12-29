@@ -1,7 +1,7 @@
 defmodule LanternhallWeb.E2ECase do
   @moduledoc """
   Real-browser test case: `PhoenixTest.Playwright.Case` in headless Chromium
-  against the test server at http://localhost:4002, tagged `:e2e`.
+  against the test server, tagged `:e2e`.
 
   Every page of a test's browser context is watched from its first request, and the
   test fails when it ends if a console error or an uncaught page error happened in

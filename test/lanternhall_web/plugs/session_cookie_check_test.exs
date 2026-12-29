@@ -7,9 +7,10 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
 
   @moduletag :capture_log
 
+  @port LanternhallWeb.Endpoint.struct_url().port
   @name "_lanternhall_test"
   @body "Bad Request: this browser holds more than one session cookie for this app. " <>
-          "Clear its cookies for localhost, then open http://localhost:4002 again.\n"
+          "Clear its cookies for localhost, then open http://localhost:#{@port} again.\n"
 
   setup_all do
     page = get([])
@@ -20,7 +21,7 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
   end
 
   defp get(headers, path \\ "/fixtures/core") do
-    RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:4002"} | headers])
+    RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:#{@port}"} | headers])
   end
 
   describe "a plain request" do
@@ -86,7 +87,7 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
     test "with the session cookie twice stops at the check and is logged", %{session: session} do
       {conn, log} =
         with_log(fn ->
-          %{Phoenix.ConnTest.build_conn() | host: "localhost", port: 4002}
+          %{Phoenix.ConnTest.build_conn() | host: "localhost", port: @port}
           |> Plug.Conn.put_req_header("cookie", "#{@name}=x; #{session}")
           |> Phoenix.ConnTest.dispatch(LanternhallWeb.Endpoint, :get, "/")
         end)
@@ -111,8 +112,8 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
     test "with the session cookie once is accepted", %{session: session} do
       response =
         RawHTTP.websocket_upgrade([
-          {"host", "localhost:4002"},
-          {"origin", "http://localhost:4002"},
+          {"host", "localhost:#{@port}"},
+          {"origin", "http://localhost:#{@port}"},
           {"cookie", session}
         ])
 
@@ -123,8 +124,8 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
     test "with a second cookie of the session's name gets 400 with a plain body", ctx do
       response =
         RawHTTP.websocket_upgrade([
-          {"host", "localhost:4002"},
-          {"origin", "http://localhost:4002"},
+          {"host", "localhost:#{@port}"},
+          {"origin", "http://localhost:#{@port}"},
           {"cookie", "#{@name}=x; #{ctx.session}"}
         ])
 

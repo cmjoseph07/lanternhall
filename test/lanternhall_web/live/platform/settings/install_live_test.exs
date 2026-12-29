@@ -5,6 +5,8 @@ defmodule LanternhallWeb.Platform.Settings.InstallLiveTest do
 
   alias Lanternhall.Platform.{Config, Uptime}
 
+  @port LanternhallWeb.Endpoint.struct_url().port
+
   describe "the page" do
     setup %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/settings")
@@ -30,7 +32,7 @@ defmodule LanternhallWeb.Platform.Settings.InstallLiveTest do
     end
 
     test "notes the port this server really uses when it differs from the config", %{view: view} do
-      assert has_element?(view, "#install-serving-port", "4002")
+      assert has_element?(view, "#install-serving-port", "#{@port}")
     end
 
     test "shows the app, Elixir, OTP, Phoenix and LiveView versions", %{view: view} do
@@ -49,13 +51,13 @@ defmodule LanternhallWeb.Platform.Settings.InstallLiveTest do
 
   describe "the page on a server that uses the configured port" do
     setup context do
-      put_install(context, port: LanternhallWeb.Endpoint.config(:http)[:port])
+      put_install(context, port: @port)
     end
 
     test "shows the port without the note about another one", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/settings")
 
-      assert has_element?(view, "#install-port", "4002")
+      assert has_element?(view, "#install-port", "#{@port}")
       refute has_element?(view, "#install-serving-port")
     end
   end

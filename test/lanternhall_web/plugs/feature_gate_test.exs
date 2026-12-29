@@ -4,13 +4,15 @@ defmodule LanternhallWeb.Plugs.FeatureGateTest do
   alias LanternhallWeb.Plugs.FeatureGate
   alias LanternhallWeb.RawHTTP
 
+  @port LanternhallWeb.Endpoint.struct_url().port
+
   defp get(path, accept \\ "text/html") do
-    RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:4002"}, {"accept", accept}])
+    RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:#{@port}"}, {"accept", accept}])
   end
 
   defp post(path) do
     RawHTTP.request("POST #{path} HTTP/1.1", [
-      {"host", "localhost:4002"},
+      {"host", "localhost:#{@port}"},
       {"accept", "text/html"},
       {"content-length", "0"}
     ])

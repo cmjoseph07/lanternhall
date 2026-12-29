@@ -5,8 +5,10 @@ defmodule LanternhallWeb.FeatureGateTest do
 
   alias LanternhallWeb.{DisabledFeatureError, FeatureGate, RawHTTP}
 
+  @port LanternhallWeb.Endpoint.struct_url().port
+
   defp raw_get(path, accept \\ "text/html") do
-    RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:4002"}, {"accept", accept}])
+    RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:#{@port}"}, {"accept", accept}])
   end
 
   test "an enabled feature's LiveView mounts", %{conn: conn} do

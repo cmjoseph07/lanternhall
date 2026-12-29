@@ -5,21 +5,23 @@ defmodule LanternhallWeb.SecurityTest do
 
   alias LanternhallWeb.RawHTTP
 
+  @port LanternhallWeb.Endpoint.struct_url().port
+
   describe "LiveView socket connect" do
-    test "from Origin http://localhost:4002 is accepted" do
+    test "from Origin http://localhost:#{@port} is accepted" do
       response =
         RawHTTP.websocket_upgrade([
-          {"host", "localhost:4002"},
-          {"origin", "http://localhost:4002"}
+          {"host", "localhost:#{@port}"},
+          {"origin", "http://localhost:#{@port}"}
         ])
 
       assert response.status == 101
     end
 
-    for origin <- ["http://evil.test", "http://127.0.0.1:4002", "http://localhost:4000"] do
+    for origin <- ["http://evil.test", "http://127.0.0.1:#{@port}", "http://localhost:4000"] do
       test "from Origin #{origin} is refused" do
         response =
-          RawHTTP.websocket_upgrade([{"host", "localhost:4002"}, {"origin", unquote(origin)}])
+          RawHTTP.websocket_upgrade([{"host", "localhost:#{@port}"}, {"origin", unquote(origin)}])
 
         assert response.status == 403
       end
@@ -28,8 +30,8 @@ defmodule LanternhallWeb.SecurityTest do
     test "over long-poll is not offered" do
       response =
         RawHTTP.request("GET /live/longpoll?vsn=2.0.0 HTTP/1.1", [
-          {"host", "localhost:4002"},
-          {"origin", "http://localhost:4002"}
+          {"host", "localhost:#{@port}"},
+          {"origin", "http://localhost:#{@port}"}
         ])
 
       assert response.status == 404
@@ -40,7 +42,7 @@ defmodule LanternhallWeb.SecurityTest do
     setup do
       response =
         RawHTTP.request("GET /fixtures/core HTTP/1.1", [
-          {"host", "localhost:4002"},
+          {"host", "localhost:#{@port}"},
           {"accept", "text/html"}
         ])
 
@@ -68,7 +70,7 @@ defmodule LanternhallWeb.SecurityTest do
     setup do
       page =
         RawHTTP.request("GET /fixtures/core HTTP/1.1", [
-          {"host", "localhost:4002"},
+          {"host", "localhost:#{@port}"},
           {"accept", "text/html"}
         ])
 
@@ -88,7 +90,7 @@ defmodule LanternhallWeb.SecurityTest do
       RawHTTP.request(
         "POST /fixtures/core/plain HTTP/1.1",
         [
-          {"host", "localhost:4002"},
+          {"host", "localhost:#{@port}"},
           {"accept", "text/html"},
           {"content-type", content_type},
           {"content-length", Integer.to_string(byte_size(body))} | headers

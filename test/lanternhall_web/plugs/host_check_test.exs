@@ -6,17 +6,19 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
 
   alias LanternhallWeb.RawHTTP
 
+  @port LanternhallWeb.Endpoint.struct_url().port
+
   @bad_hosts [
-    {"127.0.0.1:4002", "the loopback address instead of localhost"},
+    {"127.0.0.1:#{@port}", "the loopback address instead of localhost"},
     {"evil.test", "a foreign name, as in DNS rebinding"},
-    {"evil.test:4002", "a foreign name with the app's port"},
+    {"evil.test:#{@port}", "a foreign name with the app's port"},
     {"localhost:4000", "the wrong port"},
     {"localhost", "no port"}
   ]
 
   describe "a plain request" do
-    test "with Host localhost:4002 passes" do
-      response = RawHTTP.request("GET /healthz HTTP/1.1", [{"host", "localhost:4002"}])
+    test "with Host localhost:#{@port} passes" do
+      response = RawHTTP.request("GET /healthz HTTP/1.1", [{"host", "localhost:#{@port}"}])
 
       assert response.status == 200
     end
@@ -27,7 +29,7 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
 
         assert response.status == 400
         assert response.headers["content-type"] == ["text/plain; charset=utf-8"]
-        assert response.body == "Bad Request: open this app at http://localhost:4002\n"
+        assert response.body == "Bad Request: open this app at http://localhost:#{@port}\n"
       end
     end
 
@@ -36,7 +38,7 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
 
       assert response.status == 400
       assert response.headers["content-type"] == ["text/plain; charset=utf-8"]
-      assert response.body == "Bad Request: open this app at http://localhost:4002\n"
+      assert response.body == "Bad Request: open this app at http://localhost:#{@port}\n"
     end
 
     # HTTP/1.1 requires Host, so Bandit refuses the request before the app sees it.
@@ -59,7 +61,7 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
 
         assert response.status == 400
         assert response.headers["content-type"] == ["text/plain; charset=utf-8"]
-        assert response.body == "Bad Request: open this app at http://localhost:4002\n"
+        assert response.body == "Bad Request: open this app at http://localhost:#{@port}\n"
       end
     end
 
@@ -87,11 +89,11 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
   end
 
   describe "a LiveView WebSocket upgrade" do
-    test "with Host localhost:4002 is accepted" do
+    test "with Host localhost:#{@port} is accepted" do
       response =
         RawHTTP.websocket_upgrade([
-          {"host", "localhost:4002"},
-          {"origin", "http://localhost:4002"}
+          {"host", "localhost:#{@port}"},
+          {"origin", "http://localhost:#{@port}"}
         ])
 
       assert response.status == 101
@@ -102,16 +104,16 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
         response =
           RawHTTP.websocket_upgrade([
             {"host", unquote(host)},
-            {"origin", "http://localhost:4002"}
+            {"origin", "http://localhost:#{@port}"}
           ])
 
         assert response.status == 400
-        assert response.body == "Bad Request: open this app at http://localhost:4002\n"
+        assert response.body == "Bad Request: open this app at http://localhost:#{@port}\n"
       end
     end
 
     test "without a Host header gets 400 with an empty body" do
-      response = RawHTTP.websocket_upgrade([{"origin", "http://localhost:4002"}])
+      response = RawHTTP.websocket_upgrade([{"origin", "http://localhost:#{@port}"}])
 
       assert response.status == 400
       assert response.body == ""
