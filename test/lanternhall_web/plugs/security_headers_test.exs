@@ -40,7 +40,7 @@ defmodule LanternhallWeb.Plugs.SecurityHeadersTest do
 
   describe "static response" do
     test "a digested request is cached for a year, immutable", %{conn: conn} do
-      conn = get(conn, "/robots.txt?vsn=d")
+      conn = get(conn, "/manifest.webmanifest?vsn=d")
 
       assert response(conn, 200)
       assert_security_headers(conn)
@@ -48,7 +48,7 @@ defmodule LanternhallWeb.Plugs.SecurityHeadersTest do
     end
 
     test "a non-digested request is revalidated by etag", %{conn: conn} do
-      conn = get(conn, "/robots.txt")
+      conn = get(conn, "/manifest.webmanifest")
 
       assert response(conn, 200)
       assert_security_headers(conn)

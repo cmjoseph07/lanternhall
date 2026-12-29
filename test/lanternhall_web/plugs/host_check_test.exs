@@ -56,7 +56,7 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
 
     for {path, kind} <- [
           {"/healthz", "the health check"},
-          {"/robots.txt", "a static file"},
+          {"/manifest.webmanifest", "a static file"},
           {"/images/logo.svg", "a static file in a directory"},
           {"/no-such-page", "a path with no route"},
           {"/fixtures/core/plain", "a feature's route"}

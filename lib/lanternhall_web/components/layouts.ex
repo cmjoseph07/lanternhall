@@ -3,19 +3,7 @@ defmodule LanternhallWeb.Layouts do
 
   embed_templates "layouts/*"
 
-  @doc """
-  Renders the layout around a page: the top bar, the page's content and its flashes.
-
-  Every LiveView template starts with it.
-
-  ## Examples
-
-      <Layouts.app flash={@flash}>
-        <h1>Content</h1>
-      </Layouts.app>
-
-  """
-  attr :flash, :map, required: true, doc: "the map of flash messages"
+  attr :flash, :map, required: true
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -39,8 +27,8 @@ defmodule LanternhallWeb.Layouts do
     """
   end
 
-  attr :flash, :map, required: true, doc: "the map of flash messages"
-  attr :id, :string, default: "flash-group", doc: "the optional id of flash container"
+  attr :flash, :map, required: true
+  attr :id, :string, default: "flash-group"
 
   def flash_group(assigns) do
     ~H"""

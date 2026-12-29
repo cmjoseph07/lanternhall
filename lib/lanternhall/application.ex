@@ -13,7 +13,6 @@ defmodule Lanternhall.Application do
 
     children =
       [
-        LanternhallWeb.Telemetry,
         Lanternhall.Repo,
         {Ecto.Migrator,
          repos: Application.fetch_env!(:lanternhall, :ecto_repos), skip: skip_migrations?()},

@@ -1,18 +1,53 @@
 # Lanternhall
 
-To start your Phoenix server:
+Lanternhall is a web dashboard for planning your day, week, month, quarter and year.
+It is made for one person: it runs on your own computer, answers only there, and has no login.
 
-* Run `mix setup` to install and setup dependencies
-* Start Phoenix endpoint with `mix phx.server` or inside IEx with `iex -S mix phx.server`
+Status: early.
+The platform is in place; the planning modules and an installer are not built yet.
 
-Now you can visit [`localhost:4000`](http://localhost:4000) from your browser.
+## Run it
 
-Ready to run in production? Please [check our deployment guides](https://phoenix.hexdocs.pm/deployment.html).
+You need macOS or Linux, and [mise](https://mise.jdx.dev/getting-started.html) active in your shell.
+mise installs the pinned version of every other tool.
 
-## Learn more
+```sh
+mise install     # Erlang, Elixir, Node, pnpm and the check tools
+mix setup        # dependencies, database, assets
+mix phx.server
+```
 
-* Official website: https://www.phoenixframework.org/
-* Guides: https://phoenix.hexdocs.pm/overview.html
-* Docs: https://phoenix.hexdocs.pm
-* Forum: https://elixirforum.com/c/phoenix-forum
-* Source: https://github.com/phoenixframework/phoenix
+Then open <http://localhost:4000>.
+
+## Configure it
+
+An install reads one config file, which sets its kind (personal or work) and the optional modules it runs.
+`config/install/` holds a commented example of each kind.
+In development the server uses the personal one.
+To use another file, name it in `LANTERNHALL_CONFIG`:
+
+```sh
+LANTERNHALL_CONFIG=config/install/work.example.exs mix phx.server
+```
+
+Check a file of your own without starting the app:
+
+```sh
+mix lanternhall.config.check path/to/config.exs
+```
+
+## Check a change
+
+Once, install the JavaScript tools and the test browser:
+
+```sh
+pnpm --dir assets install
+pnpm --dir assets exec playwright install --with-deps chromium
+```
+
+Then run both checks:
+
+```sh
+mix precommit    # format, compile, lint, security scan, unit tests
+mix e2e          # the app in Chromium
+```

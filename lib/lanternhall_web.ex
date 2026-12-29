@@ -1,7 +1,7 @@
 defmodule LanternhallWeb do
   @moduledoc false
 
-  def static_paths, do: ~w(assets images manifest.webmanifest robots.txt)
+  def static_paths, do: ~w(assets images manifest.webmanifest)
 
   def router do
     quote do

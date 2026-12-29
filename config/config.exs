@@ -79,6 +79,5 @@ config :logger, :default_formatter,
 
 config :phoenix, :json_library, Jason
 
-# Import environment specific config. This must remain at the bottom
-# of this file so it overrides the configuration defined above.
+# Keep this last: a later Config.config/3 call wins, so one below would override the env's file.
 import_config "#{config_env()}.exs"

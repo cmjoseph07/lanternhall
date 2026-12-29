@@ -81,7 +81,7 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
 
     for {path, kind} <- [
           {"/healthz", "the health check"},
-          {"/robots.txt", "a static file"},
+          {"/manifest.webmanifest", "a static file"},
           {"/no-such-page", "a path with no route"}
         ] do
       test "for #{path} (#{kind}) with the session cookie twice gets 400", ctx do
