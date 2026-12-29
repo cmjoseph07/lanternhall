@@ -5,21 +5,13 @@ defmodule LanternhallWeb.SecurityTest do
 
   alias LanternhallWeb.RawHTTP
 
-  @websocket_upgrade [
-    {"host", "localhost:4002"},
-    {"upgrade", "websocket"},
-    {"connection", "Upgrade"},
-    {"sec-websocket-key", Base.encode64(:crypto.strong_rand_bytes(16))},
-    {"sec-websocket-version", "13"}
-  ]
-
   describe "LiveView socket connect" do
     test "from Origin http://localhost:4002 is accepted" do
       response =
-        RawHTTP.request(
-          "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
-          [{"origin", "http://localhost:4002"} | @websocket_upgrade]
-        )
+        RawHTTP.websocket_upgrade([
+          {"host", "localhost:4002"},
+          {"origin", "http://localhost:4002"}
+        ])
 
       assert response.status == 101
     end
@@ -27,10 +19,7 @@ defmodule LanternhallWeb.SecurityTest do
     for origin <- ["http://evil.test", "http://127.0.0.1:4002", "http://localhost:4000"] do
       test "from Origin #{origin} is refused" do
         response =
-          RawHTTP.request(
-            "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
-            [{"origin", unquote(origin)} | @websocket_upgrade]
-          )
+          RawHTTP.websocket_upgrade([{"host", "localhost:4002"}, {"origin", unquote(origin)}])
 
         assert response.status == 403
       end

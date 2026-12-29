@@ -43,6 +43,31 @@ defmodule LanternhallWeb.RawHTTP do
     end
   end
 
+  @doc """
+  Sends a WebSocket upgrade for the LiveView socket: `headers`, then the four every upgrade
+  needs. Host and Origin are the caller's to give.
+  """
+  def websocket_upgrade(headers) do
+    request(
+      "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
+      headers ++
+        [
+          {"upgrade", "websocket"},
+          {"connection", "Upgrade"},
+          {"sec-websocket-key", Base.encode64(:crypto.strong_rand_bytes(16))},
+          {"sec-websocket-version", "13"}
+        ]
+    )
+  end
+
+  @doc """
+  What to compare two responses by. The header values left out include some that change with
+  every request, such as the request id.
+  """
+  def shape(response) do
+    {response.status, response.headers["content-type"], Map.keys(response.headers), response.body}
+  end
+
   defp recv_headers(socket, acc) do
     case :gen_tcp.recv(socket, 0, @timeout) do
       {:ok, {:http_header, _, name, _, value}} ->

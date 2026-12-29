@@ -9,10 +9,6 @@ defmodule LanternhallWeb.FeatureGateTest do
     RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:4002"}, {"accept", accept}])
   end
 
-  defp shape(response) do
-    {response.status, response.headers["content-type"], Map.keys(response.headers), response.body}
-  end
-
   test "an enabled feature's LiveView mounts", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/fixtures/core")
 
@@ -23,15 +19,15 @@ defmodule LanternhallWeb.FeatureGateTest do
     disabled = raw_get("/fixtures/personal")
 
     assert disabled.status == 404
-    assert shape(disabled) == shape(raw_get("/no-such-page"))
+    assert RawHTTP.shape(disabled) == RawHTTP.shape(raw_get("/no-such-page"))
   end
 
   test "a disabled feature's LiveView answers like a URL with no route for any format" do
-    assert shape(raw_get("/fixtures/personal", "application/json")) ==
-             shape(raw_get("/no-such-page", "application/json"))
+    assert RawHTTP.shape(raw_get("/fixtures/personal", "application/json")) ==
+             RawHTTP.shape(raw_get("/no-such-page", "application/json"))
 
-    assert shape(raw_get("/fixtures/personal?_format=json")) ==
-             shape(raw_get("/no-such-page?_format=json"))
+    assert RawHTTP.shape(raw_get("/fixtures/personal?_format=json")) ==
+             RawHTTP.shape(raw_get("/no-such-page?_format=json"))
   end
 
   test "live navigation into a disabled feature's LiveView ends in the 404 reply", %{conn: conn} do

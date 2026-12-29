@@ -16,10 +16,6 @@ defmodule LanternhallWeb.Plugs.FeatureGateTest do
     ])
   end
 
-  defp shape(response) do
-    {response.status, response.headers["content-type"], Map.keys(response.headers), response.body}
-  end
-
   describe "a URL with no route" do
     test "answers 404 with the status message as HTML" do
       response = get("/no-such-page")
@@ -49,17 +45,17 @@ defmodule LanternhallWeb.Plugs.FeatureGateTest do
     disabled = get("/fixtures/personal/plain")
 
     assert disabled.status == 404
-    assert shape(disabled) == shape(get("/no-such-page"))
+    assert RawHTTP.shape(disabled) == RawHTTP.shape(get("/no-such-page"))
   end
 
   test "a disabled feature's plain route answers like a URL with no route for any request" do
-    assert shape(get("/fixtures/personal/plain", "application/json")) ==
-             shape(get("/no-such-page", "application/json"))
+    assert RawHTTP.shape(get("/fixtures/personal/plain", "application/json")) ==
+             RawHTTP.shape(get("/no-such-page", "application/json"))
 
-    assert shape(get("/fixtures/personal/plain?_format=json")) ==
-             shape(get("/no-such-page?_format=json"))
+    assert RawHTTP.shape(get("/fixtures/personal/plain?_format=json")) ==
+             RawHTTP.shape(get("/no-such-page?_format=json"))
 
-    assert shape(post("/fixtures/personal/plain")) == shape(post("/no-such-page"))
+    assert RawHTTP.shape(post("/fixtures/personal/plain")) == RawHTTP.shape(post("/no-such-page"))
   end
 
   test "raises for an id no feature has, so a mistyped gate fails loudly" do

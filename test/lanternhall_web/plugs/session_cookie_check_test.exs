@@ -11,15 +11,6 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
   @body "Bad Request: this browser holds more than one session cookie for this app. " <>
           "Clear its cookies for localhost, then open http://localhost:4002 again.\n"
 
-  @websocket_upgrade [
-    {"host", "localhost:4002"},
-    {"origin", "http://localhost:4002"},
-    {"upgrade", "websocket"},
-    {"connection", "Upgrade"},
-    {"sec-websocket-key", Base.encode64(:crypto.strong_rand_bytes(16))},
-    {"sec-websocket-version", "13"}
-  ]
-
   setup_all do
     page = get([])
     [set_cookie] = page.headers["set-cookie"]
@@ -119,10 +110,11 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
   describe "a LiveView WebSocket upgrade" do
     test "with the session cookie once is accepted", %{session: session} do
       response =
-        RawHTTP.request(
-          "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
-          [{"cookie", session} | @websocket_upgrade]
-        )
+        RawHTTP.websocket_upgrade([
+          {"host", "localhost:4002"},
+          {"origin", "http://localhost:4002"},
+          {"cookie", session}
+        ])
 
       assert response.status == 101
     end
@@ -130,10 +122,11 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheckTest do
     # The reported attack: a cookie with `Path=/live` reaches only the socket.
     test "with a second cookie of the session's name gets 400 with a plain body", ctx do
       response =
-        RawHTTP.request(
-          "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
-          [{"cookie", "#{@name}=x; #{ctx.session}"} | @websocket_upgrade]
-        )
+        RawHTTP.websocket_upgrade([
+          {"host", "localhost:4002"},
+          {"origin", "http://localhost:4002"},
+          {"cookie", "#{@name}=x; #{ctx.session}"}
+        ])
 
       assert response.status == 400
       assert response.body == @body

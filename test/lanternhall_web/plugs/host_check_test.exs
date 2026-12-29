@@ -6,13 +6,6 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
 
   alias LanternhallWeb.RawHTTP
 
-  @websocket_upgrade [
-    {"upgrade", "websocket"},
-    {"connection", "Upgrade"},
-    {"sec-websocket-key", Base.encode64(:crypto.strong_rand_bytes(16))},
-    {"sec-websocket-version", "13"}
-  ]
-
   @bad_hosts [
     {"127.0.0.1:4002", "the loopback address instead of localhost"},
     {"evil.test", "a foreign name, as in DNS rebinding"},
@@ -96,10 +89,10 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
   describe "a LiveView WebSocket upgrade" do
     test "with Host localhost:4002 is accepted" do
       response =
-        RawHTTP.request(
-          "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
-          [{"host", "localhost:4002"}, {"origin", "http://localhost:4002"} | @websocket_upgrade]
-        )
+        RawHTTP.websocket_upgrade([
+          {"host", "localhost:4002"},
+          {"origin", "http://localhost:4002"}
+        ])
 
       assert response.status == 101
     end
@@ -107,10 +100,10 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
     for {host, why} <- @bad_hosts do
       test "with Host #{host} (#{why}) gets 400 with a plain body" do
         response =
-          RawHTTP.request(
-            "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
-            [{"host", unquote(host)}, {"origin", "http://localhost:4002"} | @websocket_upgrade]
-          )
+          RawHTTP.websocket_upgrade([
+            {"host", unquote(host)},
+            {"origin", "http://localhost:4002"}
+          ])
 
         assert response.status == 400
         assert response.body == "Bad Request: open this app at http://localhost:4002\n"
@@ -118,11 +111,7 @@ defmodule LanternhallWeb.Plugs.HostCheckTest do
     end
 
     test "without a Host header gets 400 with an empty body" do
-      response =
-        RawHTTP.request(
-          "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
-          [{"origin", "http://localhost:4002"} | @websocket_upgrade]
-        )
+      response = RawHTTP.websocket_upgrade([{"origin", "http://localhost:4002"}])
 
       assert response.status == 400
       assert response.body == ""
