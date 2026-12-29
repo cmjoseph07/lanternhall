@@ -1,5 +1,5 @@
 defmodule LanternhallWeb.HealthControllerTest do
-  use LanternhallWeb.ConnCase, async: true
+  use LanternhallWeb.ConnCase
 
   test "GET /healthz answers 200 with status ok and the app version", %{conn: conn} do
     conn = get(conn, ~p"/healthz")

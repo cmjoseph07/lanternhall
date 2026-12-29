@@ -1,5 +1,5 @@
 defmodule LanternhallWeb.Brand.PWATest do
-  use LanternhallWeb.ConnCase, async: true
+  use LanternhallWeb.ConnCase
 
   @repo_root Path.expand("../../..", __DIR__)
 

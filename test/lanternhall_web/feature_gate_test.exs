@@ -1,5 +1,5 @@
 defmodule LanternhallWeb.FeatureGateTest do
-  use LanternhallWeb.ConnCase, async: true
+  use LanternhallWeb.ConnCase
 
   import Phoenix.LiveViewTest
 

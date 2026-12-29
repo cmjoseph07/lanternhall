@@ -1,5 +1,5 @@
 defmodule LanternhallWeb.LayoutsTest do
-  use LanternhallWeb.ConnCase, async: true
+  use LanternhallWeb.ConnCase
 
   import Phoenix.LiveViewTest
 

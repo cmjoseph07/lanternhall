@@ -7,7 +7,12 @@ defmodule LanternhallWeb.ConnCase do
   alias Lanternhall.Platform.Config
   alias LanternhallWeb.Endpoint
 
-  using do
+  using opts do
+    if opts[:async] do
+      raise ArgumentError,
+            "#{inspect(__MODULE__)} cannot be async: SQLite allows one write transaction at a time"
+    end
+
     quote do
       @endpoint LanternhallWeb.Endpoint
 
@@ -19,8 +24,8 @@ defmodule LanternhallWeb.ConnCase do
     end
   end
 
-  setup tags do
-    pid = Sandbox.start_owner!(Lanternhall.Repo, shared: not tags[:async])
+  setup do
+    pid = Sandbox.start_owner!(Lanternhall.Repo, shared: true)
     on_exit(fn -> Sandbox.stop_owner(pid) end)
     {:ok, conn: build_conn()}
   end
