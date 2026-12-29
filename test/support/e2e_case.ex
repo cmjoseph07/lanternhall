@@ -74,6 +74,12 @@ defmodule LanternhallWeb.E2ECase do
   end
 
   @doc """
+  Presses the "system", "light" or "dark" button of the top bar's theme toggle.
+  """
+  def choose_theme(conn, choice),
+    do: Playwright.click(conn, "#theme-toggle button[data-phx-theme=#{choice}]")
+
+  @doc """
   Runs `script` in every page the browser context loads from now on, before the page's own
   scripts.
   """

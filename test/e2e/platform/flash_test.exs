@@ -42,7 +42,7 @@ defmodule LanternhallWeb.E2E.Platform.FlashTest do
         [info_inset, error_inset] = boxes["closeInsets"]
         assert error_inset == info_inset, "the long path moves Close: #{inspect(boxes)}"
       end)
-      |> Playwright.click("#theme-toggle button[data-phx-theme=light]")
+      |> choose_theme("light")
       |> assert_has("html[data-theme=lanternhall-light]")
     end
   end
