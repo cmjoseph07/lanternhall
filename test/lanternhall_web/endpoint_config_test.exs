@@ -1,6 +1,8 @@
 defmodule LanternhallWeb.EndpointConfigTest do
   use ExUnit.Case, async: false
 
+  @moduletag :tmp_dir
+
   @config_dir Path.expand("../../config", __DIR__)
   @repo_root Path.expand("../..", __DIR__)
 
@@ -8,8 +10,8 @@ defmodule LanternhallWeb.EndpointConfigTest do
 
   @prod_database "/nonexistent/lanternhall.db"
 
-  setup_all do
-    install = Path.join(System.tmp_dir!(), "lanternhall-endpoint-config-test.exs")
+  setup %{tmp_dir: tmp_dir} do
+    install = Path.join(tmp_dir, "install.exs")
 
     File.write!(install, """
     import Config
@@ -18,7 +20,6 @@ defmodule LanternhallWeb.EndpointConfigTest do
       kind: :work, port: #{@prod_port}, modules: [], time_zone: "Etc/UTC"
     """)
 
-    on_exit(fn -> File.rm(install) end)
     {:ok, install: install}
   end
 
@@ -167,7 +168,6 @@ defmodule LanternhallWeb.EndpointConfigTest do
       end
     end
 
-    @tag :tmp_dir
     test "prod without LANTERNHALL_CONFIG reads $XDG_CONFIG_HOME/lanternhall/config.exs",
          %{install: install, tmp_dir: tmp_dir} do
       path = Path.join([tmp_dir, "lanternhall", "config.exs"])
@@ -187,7 +187,6 @@ defmodule LanternhallWeb.EndpointConfigTest do
     test "prod stops with the problem named when the file is bad", %{install: install} do
       bad = install <> ".bad"
       File.write!(bad, "import Config\nconfig :lanternhall, :install, kind: :home\n")
-      on_exit(fn -> File.rm(bad) end)
 
       assert_raise RuntimeError, ~r/^lanternhall config: :kind must be :personal or :work/, fn ->
         runtime_config(:prod, %{"LANTERNHALL_CONFIG" => bad})
