@@ -1,7 +1,8 @@
 import Config
 
 install_env =
-  if config_env() in [:dev, :test] and System.get_env("LANTERNHALL_CONFIG", "") == "" do
+  if config_env() == :test or
+       (config_env() == :dev and System.get_env("LANTERNHALL_CONFIG", "") == "") do
     Map.put(
       System.get_env(),
       "LANTERNHALL_CONFIG",

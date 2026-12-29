@@ -25,19 +25,25 @@ defmodule Mix.Tasks.Lanternhall.Config.CheckTest do
 
   test "checks the file it is given while the app's own install config is broken",
        %{tmp_dir: tmp_dir} do
-    broken = Path.join(tmp_dir, "broken.exs")
-    File.write!(broken, "import Config\nconfig :lanternhall, :install, kind: :home\n")
-    path = Path.expand("../../../config/install/work.example.exs", __DIR__)
+    path = Path.join(tmp_dir, "config.exs")
+
+    File.write!(path, """
+    import Config
+    config :lanternhall, :install,
+      kind: :work, port: 4100, modules: [], time_zone: "UTC", data_dir: "/srv/lanternhall"
+    """)
 
     mix = fn args ->
       System.cmd("mix", args,
-        env: [{"MIX_ENV", "test"}, {"LANTERNHALL_CONFIG", broken}],
+        env: [{"MIX_ENV", "test"}, {"XDG_DATA_HOME", "/x/../y"}],
         stderr_to_stdout: true
       )
     end
 
     assert {boot, 1} = mix.(["app.config"])
-    assert boot =~ "lanternhall config: :kind must be :personal or :work, got :home"
+
+    assert boot =~
+             ~s(lanternhall config: :data_dir must not contain a ".." segment, got "/x/../y/lanternhall")
 
     assert {check, 0} = mix.(["lanternhall.config.check", path])
     assert check =~ "lanternhall config: #{path} is valid (:work install)"

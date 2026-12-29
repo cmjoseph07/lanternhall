@@ -184,6 +184,14 @@ defmodule LanternhallWeb.EndpointConfigTest do
       assert %{path: ^install, kind: :work} = config[:lanternhall][:install]
     end
 
+    test "test takes the synthetic personal example even when LANTERNHALL_CONFIG names a file",
+         %{install: install} do
+      config = runtime_config(:test, %{"LANTERNHALL_CONFIG" => install})
+
+      assert config[:lanternhall][:install].path ==
+               Path.join(@config_dir, "install/personal.example.exs")
+    end
+
     test "prod stops with the problem named when the file is bad", %{install: install} do
       bad = install <> ".bad"
       File.write!(bad, "import Config\nconfig :lanternhall, :install, kind: :home\n")
