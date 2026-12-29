@@ -1,5 +1,5 @@
 defmodule LanternhallWeb.ErrorHTMLTest do
-  use LanternhallWeb.ConnCase, async: true
+  use ExUnit.Case, async: true
 
   import Phoenix.Template, only: [render_to_string: 4]
 

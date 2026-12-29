@@ -1,5 +1,5 @@
 defmodule LanternhallWeb.ErrorJSONTest do
-  use LanternhallWeb.ConnCase, async: true
+  use ExUnit.Case, async: true
 
   test "renders 404" do
     assert LanternhallWeb.ErrorJSON.render("404.json", %{}) == %{errors: %{detail: "Not Found"}}
