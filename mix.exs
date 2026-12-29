@@ -79,7 +79,7 @@ defmodule Lanternhall.MixProject do
       {:lazy_html, "== 0.1.13", only: :test},
       {:phoenix_live_dashboard, "== 0.9.1", only: :dev},
       {:esbuild, "== 0.10.1", runtime: Mix.env() == :dev},
-      {:tailwind, "== 0.5.2", runtime: Mix.env() == :dev},
+      {:tailwind, "== 0.5.3", runtime: Mix.env() == :dev},
       {:heroicons,
        github: "tailwindlabs/heroicons",
        tag: "v2.2.0",
