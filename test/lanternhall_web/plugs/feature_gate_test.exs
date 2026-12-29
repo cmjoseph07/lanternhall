@@ -34,7 +34,7 @@ defmodule LanternhallWeb.Plugs.FeatureGateTest do
 
       assert response.status == 404
       assert response.headers["content-type"] == ["application/json; charset=utf-8"]
-      assert Jason.decode!(response.body) == %{"errors" => %{"detail" => "Not Found"}}
+      assert JSON.decode!(response.body) == %{"errors" => %{"detail" => "Not Found"}}
     end
   end
 

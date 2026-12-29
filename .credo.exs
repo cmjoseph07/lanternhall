@@ -64,6 +64,11 @@
           {Credo.Check.Warning.BoolOperationOnSameValues, []},
           {Credo.Check.Warning.Dbg, []},
           {Credo.Check.Warning.ExpensiveEmptyEnumCheck, []},
+          {Credo.Check.Warning.ForbiddenModule,
+           [
+             files: %{excluded: [".credo.exs", "config/"]},
+             modules: [{Jason, "Use Elixir's JSON instead of Jason."}]
+           ]},
           {Credo.Check.Warning.IExPry, []},
           {Credo.Check.Warning.IoInspect, []},
           {Credo.Check.Warning.MissedMetadataKeyInLoggerConfig, []},
