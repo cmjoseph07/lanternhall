@@ -2,7 +2,6 @@ defmodule LanternhallWeb.E2E.Platform.SessionCookieTest do
   use LanternhallWeb.E2ECase
 
   alias PhoenixTest.Playwright
-  alias PlaywrightEx.BrowserContext
 
   @reconnect """
   new Promise((resolve) => {
@@ -23,19 +22,13 @@ defmodule LanternhallWeb.E2E.Platform.SessionCookieTest do
          ~r/failed: Error during WebSocket handshake: Unexpected response code: 400$/
   test "a second session cookie with Path=/live stops the socket, and the page stays",
        %{conn: conn} do
-    conn =
-      conn
-      |> visit(~p"/fixtures/core")
-      |> assert_has("[data-phx-main].phx-connected")
-      |> Playwright.evaluate("window.__doc = 1")
-
-    {:ok, _} =
-      BrowserContext.add_cookies(conn.context_id,
-        cookies: [%{name: "_lanternhall_test", value: "x", domain: "localhost", path: "/live"}],
-        timeout: Playwright.Config.global(:timeout)
-      )
-
     conn
+    |> visit(~p"/fixtures/core")
+    |> assert_has("[data-phx-main].phx-connected")
+    |> Playwright.evaluate("window.__doc = 1")
+    |> Playwright.add_cookies([
+      [name: "_lanternhall_test", value: "x", domain: "localhost", path: "/live"]
+    ])
     |> Playwright.evaluate(@reconnect, &assert(&1 == "refused"))
     |> assert_has("#client-error")
     |> Playwright.evaluate("window.__doc", &assert(&1 == 1))

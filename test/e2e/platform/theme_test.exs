@@ -4,7 +4,6 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
   use LanternhallWeb.E2ECase
 
   alias PhoenixTest.Playwright
-  alias PlaywrightEx.BrowserContext
 
   @dark "lanternhall-dark"
   @light "lanternhall-light"
@@ -40,12 +39,7 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
   @background %{@dark => "rgb(18, 18, 34)", @light => "rgb(255, 255, 255)"}
 
   setup %{conn: conn} do
-    {:ok, _} =
-      BrowserContext.add_init_script(conn.context_id,
-        source: @record_theme_frames,
-        timeout: Playwright.Config.global(:timeout)
-      )
-
+    add_init_script(conn, @record_theme_frames)
     :ok
   end
 
@@ -209,21 +203,16 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
     # What Chromium does when site data is blocked: reading either storage throws. It
     # blocks the session cookie too, so LiveView cannot run there; the theme must not
     # depend on it.
-    {:ok, _} =
-      BrowserContext.add_init_script(conn.context_id,
-        source: """
-        for (const name of ["localStorage", "sessionStorage"]) {
-          Object.defineProperty(window, name, {
-            get() {
-              throw new DOMException("Access is denied for this document.", "SecurityError");
-            }
-          });
-        }
-        """,
-        timeout: Playwright.Config.global(:timeout)
-      )
-
     conn
+    |> add_init_script("""
+    for (const name of ["localStorage", "sessionStorage"]) {
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException("Access is denied for this document.", "SecurityError");
+        }
+      });
+    }
+    """)
     |> visit(~p"/")
     |> assert_first_frame(@dark)
     |> assert_has("html[data-theme-choice=dark]")
@@ -232,21 +221,16 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
   test "with localStorage full the toggle still switches the theme", %{conn: conn} do
     # Reads work; every write to localStorage throws (sessionStorage, which LiveView
     # writes, still works).
-    {:ok, _} =
-      BrowserContext.add_init_script(conn.context_id,
-        source: """
-        const setItem = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, value) {
-          if (this === window.localStorage) {
-            throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
-          }
-          return setItem.call(this, key, value);
-        };
-        """,
-        timeout: Playwright.Config.global(:timeout)
-      )
-
     conn
+    |> add_init_script("""
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (this === window.localStorage) {
+        throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+      }
+      return setItem.call(this, key, value);
+    };
+    """)
     |> visit(~p"/")
     |> assert_has("[data-phx-main].phx-connected")
     |> choose_theme("light")
@@ -495,27 +479,6 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
       ~s|document.querySelectorAll('#theme-toggle button[aria-pressed="true"]').length|,
       fn pressed -> assert pressed == 1 end
     )
-  end
-
-  # Switches the emulated operating system color scheme with Playwright's
-  # `page.emulateMedia` (https://playwright.dev/docs/api/class-page), which PlaywrightEx
-  # has no function for yet, and returns once the page's media query `change` event has
-  # fired. The page's own listener was added first, so it has run by then too.
-  defp emulate_color_scheme(conn, scheme) do
-    conn =
-      Playwright.evaluate(conn, """
-      void (window.__schemeChanged = new Promise((resolve) =>
-        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resolve, { once: true })))
-      """)
-
-    reply =
-      PlaywrightEx.send(
-        %{guid: conn.page_id, method: :emulate_media, params: %{color_scheme: scheme}},
-        timeout: Playwright.Config.global(:timeout)
-      )
-
-    refute Map.has_key?(reply, :error), "emulateMedia failed: #{inspect(reply)}"
-    Playwright.evaluate(conn, "window.__schemeChanged.then(() => true)", &assert(&1))
   end
 
   defp assert_first_frame(conn, theme) do

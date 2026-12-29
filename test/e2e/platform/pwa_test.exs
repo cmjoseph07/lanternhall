@@ -25,7 +25,7 @@ defmodule LanternhallWeb.E2E.Platform.PWATest do
     origin = LanternhallWeb.Endpoint.url()
 
     assert %{"url" => url, "errors" => [], "manifest" => manifest} =
-             conn |> cdp_session() |> cdp_send("Page.getAppManifest")
+             cdp_send(conn, "Page.getAppManifest")
 
     assert url == origin <> ~p"/manifest.webmanifest"
 
@@ -61,35 +61,4 @@ defmodule LanternhallWeb.E2E.Platform.PWATest do
       fn sizes -> assert sizes == Enum.map(icons, &List.last/1) end
     )
   end
-
-  # PlaywrightEx has no function for a Chrome DevTools Protocol session yet, so these
-  # send the Playwright protocol messages behind `BrowserContext.newCDPSession` and
-  # `CDPSession.send` (https://playwright.dev/docs/api/class-cdpsession).
-  defp cdp_session(conn) do
-    %{result: %{session: %{guid: session}}} =
-      PlaywrightEx.send(
-        %{guid: conn.context_id, method: "newCDPSession", params: %{page: %{guid: conn.page_id}}},
-        timeout: Playwright.Config.global(:timeout)
-      )
-
-    session
-  end
-
-  # PlaywrightEx turns result keys into atoms where such an atom happens to exist;
-  # string keys throughout keep the assertions independent of that.
-  defp cdp_send(session, method) do
-    %{result: %{result: result}} =
-      PlaywrightEx.send(
-        %{guid: session, method: :send, params: %{method: method}},
-        timeout: Playwright.Config.global(:timeout)
-      )
-
-    string_keys(result)
-  end
-
-  defp string_keys(map) when is_map(map),
-    do: Map.new(map, fn {key, value} -> {to_string(key), string_keys(value)} end)
-
-  defp string_keys(list) when is_list(list), do: Enum.map(list, &string_keys/1)
-  defp string_keys(value), do: value
 end

@@ -68,9 +68,64 @@ defmodule LanternhallWeb.E2ECase do
   Opens another page in the browser context of `conn` and returns a session on it.
   """
   def open_tab(conn) do
-    {:ok, page} =
-      BrowserContext.new_page(conn.context_id, timeout: Playwright.Config.global(:timeout))
+    {:ok, page} = BrowserContext.new_page(conn.context_id, timeout: timeout())
 
     %{conn | page_id: page.guid, frame_id: page.main_frame.guid}
   end
+
+  @doc """
+  Runs `script` in every page the browser context loads from now on, before the page's own
+  scripts.
+  """
+  def add_init_script(conn, script) do
+    {:ok, _} = BrowserContext.add_init_script(conn.context_id, source: script, timeout: timeout())
+
+    conn
+  end
+
+  @doc """
+  Switches the emulated operating system color scheme and returns once the page's media
+  query `change` event has fired. The page's own listener was added first, so it has run by
+  then too.
+  """
+  def emulate_color_scheme(conn, scheme) do
+    conn =
+      Playwright.evaluate(conn, """
+      void (window.__schemeChanged = new Promise((resolve) =>
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", resolve, { once: true })))
+      """)
+
+    send_message(conn.page_id, :emulate_media, %{color_scheme: scheme})
+    Playwright.evaluate(conn, "window.__schemeChanged.then(() => true)", &assert(&1))
+  end
+
+  @doc """
+  Sends a Chrome DevTools Protocol method to the page and returns the result, its keys all
+  strings.
+  """
+  def cdp_send(conn, method) do
+    %{result: %{session: %{guid: session}}} =
+      send_message(conn.context_id, "newCDPSession", %{page: %{guid: conn.page_id}})
+
+    %{result: %{result: result}} = send_message(session, :send, %{method: method})
+    string_keys(result)
+  end
+
+  # PlaywrightEx has no function yet for `page.emulateMedia` or a CDP session
+  # (https://playwright.dev/docs/api/class-page, https://playwright.dev/docs/api/class-cdpsession).
+  defp send_message(guid, method, params) do
+    reply = PlaywrightEx.send(%{guid: guid, method: method, params: params}, timeout: timeout())
+
+    refute Map.has_key?(reply, :error), "#{method} failed: #{inspect(reply)}"
+    reply
+  end
+
+  # PlaywrightEx turns a result key into an atom only where that atom happens to exist.
+  defp string_keys(map) when is_map(map),
+    do: Map.new(map, fn {key, value} -> {to_string(key), string_keys(value)} end)
+
+  defp string_keys(list) when is_list(list), do: Enum.map(list, &string_keys/1)
+  defp string_keys(value), do: value
+
+  defp timeout, do: Playwright.Config.global(:timeout)
 end

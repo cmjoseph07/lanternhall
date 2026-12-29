@@ -24,10 +24,10 @@ defmodule LanternhallWeb.E2E.Platform.FlashTest do
   """
 
   for width <- [320, 1024, 1920] do
+    @tag browser_context_opts: [viewport: %{width: width, height: 900}]
     test "flashes stack below the top bar at #{width} px, aligned with its controls",
          %{conn: conn} do
       conn
-      |> set_viewport(unquote(width), 900)
       |> visit(~p"/fixtures/core?flashes")
       |> assert_has("[data-phx-main].phx-connected")
       |> Playwright.evaluate(@boxes, fn boxes ->
@@ -206,21 +206,4 @@ defmodule LanternhallWeb.E2E.Platform.FlashTest do
 
   defp overlap?([l1, t1, r1, b1], [l2, t2, r2, b2]),
     do: l1 < r2 and l2 < r1 and t1 < b2 and t2 < b1
-
-  # PlaywrightEx has no function for this yet; it sends the Playwright protocol message
-  # behind `page.setViewportSize` (https://playwright.dev/docs/api/class-page).
-  defp set_viewport(conn, width, height) do
-    reply =
-      PlaywrightEx.send(
-        %{
-          guid: conn.page_id,
-          method: :set_viewport_size,
-          params: %{viewport_size: %{width: width, height: height}}
-        },
-        timeout: Playwright.Config.global(:timeout)
-      )
-
-    refute Map.has_key?(reply, :error), "setViewportSize failed: #{inspect(reply)}"
-    conn
-  end
 end
