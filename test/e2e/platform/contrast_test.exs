@@ -15,10 +15,22 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
                   do: ["#{color}-content", 1, color]
                 )
 
+  @paint """
+  const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const paint = (color, alpha) => {
+    ctx.fillStyle = "#010203";
+    ctx.fillStyle = color;
+    if (ctx.fillStyle === "#010203") throw new Error(`canvas cannot parse ${color}`);
+    ctx.globalAlpha = alpha;
+    ctx.fillRect(0, 0, 1, 1);
+    return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  };
+  """
+
   @paint_pairs """
   ((pairs, themes) => {
-    const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    #{@paint}
     const probe = document.body.appendChild(document.createElement("div"));
     const resolve = (name) => {
       if (getComputedStyle(probe).getPropertyValue(`--color-${name}`).trim() === "") {
@@ -27,21 +39,13 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
       probe.style.color = `var(--color-${name})`;
       return getComputedStyle(probe).color;
     };
-    const paint = (name, opacity) => {
-      const color = resolve(name);
-      ctx.fillStyle = "#010203";
-      ctx.fillStyle = color;
-      if (ctx.fillStyle === "#010203") throw new Error(`canvas cannot parse ${color}`);
-      ctx.globalAlpha = opacity;
-      ctx.fillRect(0, 0, 1, 1);
-      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
-    };
     const result = {};
     for (const theme of themes) {
       probe.dataset.theme = theme;
       result[theme] = pairs.map(([text, opacity, background]) => {
-        const bg = paint(background, 1);
-        return { pair: `${text}@${opacity} on ${background}`, bg, fg: paint(text, opacity) };
+        const bg = paint(resolve(background), 1);
+        const fg = paint(resolve(text), opacity);
+        return { pair: `${text}@${opacity} on ${background}`, bg, fg };
       });
     }
     probe.remove();
@@ -77,36 +81,19 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   (async () => {
     const settle = () => Promise.all(document.getAnimations().map((a) => a.finished));
     await settle();
-    const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    const paint = (color, alpha) => {
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "#010203";
-      ctx.fillStyle = color;
-      if (ctx.fillStyle === "#010203") throw new Error(`canvas cannot parse ${color}`);
-      ctx.globalAlpha = alpha;
-      ctx.fillRect(0, 0, 1, 1);
-      return [...ctx.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+    #{@paint}
+    const ancestors = (el) => (el.parentElement ? [el.parentElement, ...ancestors(el.parentElement)] : []);
+    const opacity = (el) =>
+      [el, ...ancestors(el)].reduce((product, node) => product * Number(getComputedStyle(node).opacity), 1);
+    const layersBelow = (el) => {
+      const layers = document.elementsFromPoint(...center(el));
+      const at = layers.indexOf(el);
+      return at < 0 ? ancestors(el) : layers.slice(at + 1);
     };
-    const opacity = (node) => {
-      let o = 1;
-      for (let n = node; n; n = n.parentElement) o *= Number(getComputedStyle(n).opacity);
-      return o;
-    };
-    const backdrop = (x, y, el, withSelf) => {
-      const hits = document.elementsFromPoint(x, y);
-      let below = hits;
-      if (el) {
-        const at = hits.indexOf(el);
-        below = [];
-        if (at >= 0) below = hits.slice(at + 1);
-        else for (let n = el.parentElement; n; n = n.parentElement) below.push(n);
-        if (withSelf) below.unshift(el);
-      }
-      ctx.clearRect(0, 0, 1, 1);
-      let bg = paint("#ffffff", 1);
-      for (const node of below.reverse()) bg = paint(getComputedStyle(node).backgroundColor, opacity(node));
-      return bg;
+    const flatten = (layers) => {
+      let color = paint("#ffffff", 1);
+      for (const node of layers.reverse()) color = paint(getComputedStyle(node).backgroundColor, opacity(node));
+      return color;
     };
     const name = (el) => {
       const icon = [...el.classList].find((c) => c.startsWith("hero-"));
@@ -133,8 +120,7 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
       if (!icon && !ownText) continue;
       const size = parseFloat(style.fontSize);
       const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
-      const [x, y] = center(el);
-      const bg = backdrop(x, y, el, !icon);
+      const bg = flatten(icon ? layersBelow(el) : [el, ...layersBelow(el)]);
       const fg = paint(icon ? style.backgroundColor : style.color, opacity(el));
       results.push({ what: `${icon ? "icon" : "text"} ${name(el)}`, minimum: icon || large ? 3 : 4.5, bg, fg });
     }
@@ -149,7 +135,7 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
       } else {
         const rect = el.getBoundingClientRect();
         const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth) / 2;
-        const bg = backdrop(rect.right + ring, rect.top + rect.height / 2, null, false);
+        const bg = flatten(document.elementsFromPoint(rect.right + ring, rect.top + rect.height / 2));
         const fg = paint(style.outlineColor, opacity(el));
         results.push({ what: `focus ring ${name(el)}`, minimum: 3, bg, fg });
       }

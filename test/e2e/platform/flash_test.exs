@@ -78,32 +78,13 @@ defmodule LanternhallWeb.E2E.Platform.FlashTest do
     end)
   end
 
-  @flashes_after_close """
-  (closed) => new Promise((resolve) => {
-    const group = document.getElementById("flash-group");
-    const settle = () => {
-      if (group.querySelector(closed)) return false;
-      resolve(["#flash-info", "#flash-error"].filter((selector) => group.querySelector(selector)));
-      return true;
-    };
-    if (settle()) return;
-    new MutationObserver((_records, observer) => settle() && observer.disconnect())
-      .observe(group, { childList: true });
-  })
-  """
-
   for {closed, kept} <- [{"#flash-info", "#flash-error"}, {"#flash-error", "#flash-info"}] do
     test "Close on #{closed} dismisses it and leaves #{kept}", %{conn: conn} do
       conn
       |> visit(~p"/fixtures/core?flashes")
       |> assert_has("[data-phx-main].phx-connected")
       |> Playwright.click("#{unquote(closed)} button[aria-label=Close]")
-      |> refute_has(unquote(closed))
-      |> Playwright.evaluate(
-        @flashes_after_close,
-        [is_function: true, arg: unquote(closed)],
-        fn flashes -> assert flashes == [unquote(kept)] end
-      )
+      |> refute_in_dom(unquote(closed))
       |> assert_has(unquote(kept))
     end
   end
@@ -194,6 +175,8 @@ defmodule LanternhallWeb.E2E.Platform.FlashTest do
     |> refute_has("#server-error")
     |> refute_has("#client-error")
   end
+
+  defp refute_in_dom(conn, selector), do: refute_has(conn, "body:has(#{selector})")
 
   defp kill_live_view(conn) do
     Playwright.evaluate(conn, "document.querySelector('[data-phx-main]').id", fn id ->
