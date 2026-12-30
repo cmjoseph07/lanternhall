@@ -20,4 +20,13 @@ defmodule LanternhallWeb.ConnCaseTest do
 
     assert Agent.get(agent, & &1) == [[1]]
   end
+
+  @tag :tmp_dir
+  test "a static manifest is gone once the test that put it ends", context do
+    on_exit(fn -> assert @endpoint.static_path("/a.css") == "/a.css" end)
+
+    put_static_manifest(context, %{"a.css" => "a-digest.css"})
+
+    assert @endpoint.static_path("/a.css") == "/a-digest.css?vsn=d"
+  end
 end

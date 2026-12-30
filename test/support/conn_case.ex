@@ -53,12 +53,16 @@ defmodule LanternhallWeb.ConnCase do
     File.write!(manifest, JSON.encode!(%{latest: latest, digests: %{}}))
     from_app = Path.relative_to(manifest, Application.app_dir(:lanternhall), force: true)
 
-    config = Application.fetch_env!(:lanternhall, Endpoint)
-    change_endpoint(Keyword.put(config, :cache_static_manifest, {:lanternhall, from_app}))
-    on_exit(fn -> change_endpoint(config) end)
+    previous = Endpoint.config(:cache_static_manifest)
+    change_static_manifest({:lanternhall, from_app})
+    on_exit(fn -> change_static_manifest(previous) end)
   end
 
-  defp change_endpoint(config), do: :ok = Endpoint.config_change([{Endpoint, config}], [])
+  defp change_static_manifest(manifest) do
+    config = Application.fetch_env!(:lanternhall, Endpoint)
+    changed = Keyword.put(config, :cache_static_manifest, manifest)
+    :ok = Endpoint.config_change([{Endpoint, changed}], [])
+  end
 
   defp store_install(config) do
     Application.put_env(:lanternhall, :install, config)
