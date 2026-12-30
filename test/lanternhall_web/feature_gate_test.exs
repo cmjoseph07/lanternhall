@@ -57,8 +57,13 @@ defmodule LanternhallWeb.FeatureGateTest do
 
     assert {:error, {:live_redirect, %{to: "/fixtures/personal"}}} = redirect
 
-    assert {404, _headers, "Not Found"} =
+    assert {404, _headers, body} =
              assert_error_sent(404, fn -> follow_redirect(redirect, conn) end)
+
+    page = LazyHTML.from_document(body)
+
+    assert page |> LazyHTML.query("header h1") |> LazyHTML.text() == "Not Found"
+    assert page |> LazyHTML.query("#fixture-personal") |> Enum.count() == 0
   end
 
   describe "on_mount/4" do

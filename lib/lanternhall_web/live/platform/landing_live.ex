@@ -19,10 +19,8 @@ defmodule LanternhallWeb.Platform.LandingLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
-      <h1>
-        <Layouts.logo id="landing-logo" class="w-48" />
-      </h1>
+    <Layouts.app flash={@flash} title={@page_title} current_path={@current_path}>
+      <Layouts.logo id="landing-logo" class="w-48" />
       <p class="text-base-content/70">
         <span id="install-kind" class="capitalize">{@kind}</span>
         install · Version <span id="app-version">{@version}</span>

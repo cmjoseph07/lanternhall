@@ -19,6 +19,18 @@ defmodule Lanternhall.Fixtures.Features.Personal do
     [{Agent, fn -> config.feature_config.fixture_greeting end}]
   end
 
+  @impl true
+  def nav_pages do
+    [
+      %{
+        label: "Fixture personal",
+        path: "/fixtures/personal",
+        position: 20,
+        icon: "hero-exclamation-circle"
+      }
+    ]
+  end
+
   defp greeting(:error), do: {:error, "is required while :fixture_personal is enabled"}
   defp greeting({:ok, greeting}) when is_binary(greeting) and greeting != "", do: {:ok, greeting}
 

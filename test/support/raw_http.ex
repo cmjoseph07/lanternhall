@@ -65,7 +65,17 @@ defmodule LanternhallWeb.RawHTTP do
   every request, such as the request id.
   """
   def shape(response) do
-    {response.status, response.headers["content-type"], Map.keys(response.headers), response.body}
+    {response.status, response.headers["content-type"], Map.keys(response.headers),
+     body_without_own_nonce(response)}
+  end
+
+  defp body_without_own_nonce(%{headers: headers, body: body}) do
+    policy = headers |> Map.get("content-security-policy", []) |> Enum.join()
+
+    case Regex.run(~r/'nonce-([^']+)'/, policy) do
+      [_, nonce] -> String.replace(body, nonce, "")
+      nil -> body
+    end
   end
 
   defp recv_headers(socket, acc) do

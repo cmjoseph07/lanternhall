@@ -3,6 +3,7 @@
 @source "../css";
 @source "../js";
 @source "../../lib/lanternhall_web";
+@source "../../lib/lanternhall/*/*feature.ex";
 @source "../../_build/dev/phoenix-colocated/lanternhall/*/";
 
 @plugin "../vendor/heroicons";

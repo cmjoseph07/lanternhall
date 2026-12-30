@@ -1,24 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="scroll-pt-12">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <.head_tags page_title={assigns[:page_title]} nonce={@csp_nonce} />
     <meta name="csrf-token" content={get_csrf_token()} />
-    <meta name="theme-color" content="" />
-    <%!-- The suffix follows a page's own title only: live_title adds it to the default
-         too, which would read "Lanternhall · Lanternhall" on a page that sets no title. --%>
-    <.live_title
-      default="Lanternhall"
-      suffix={assigns[:page_title] && " · Lanternhall"}
-      phx-no-format
-    >{assigns[:page_title]}</.live_title>
-    <%!-- PNG first with `sizes`, so browsers that read SVG favicons pick the SVG. --%>
-    <link rel="icon" href={~p"/images/favicon-32.png"} sizes="32x32" type="image/png" />
-    <link rel="icon" href={~p"/images/favicon.svg"} type="image/svg+xml" />
-    <link rel="apple-touch-icon" href={~p"/images/apple-touch-icon.png"} />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
-    <.theme_script nonce={@csp_nonce} />
     <script defer phx-track-static type="text/javascript" src={~p"/assets/js/app.js"}>
     </script>
   </head>

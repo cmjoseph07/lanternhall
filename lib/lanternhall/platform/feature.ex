@@ -10,6 +10,13 @@ defmodule Lanternhall.Platform.Feature do
   @type id :: atom()
   @type kind :: :core | :personal | :work
 
+  @type nav_page :: %{
+          label: String.t(),
+          path: String.t(),
+          position: pos_integer(),
+          icon: String.t()
+        }
+
   @typedoc """
   Checks one install config key. It receives `Keyword.fetch/2`'s result for the key, so
   `:error` means the key is absent: return `{:ok, default}` for an optional key, or
@@ -38,5 +45,7 @@ defmodule Lanternhall.Platform.Feature do
   """
   @callback children(Config.t()) :: [Supervisor.child_spec() | {module(), term()} | module()]
 
-  @optional_callbacks children: 1
+  @callback nav_pages() :: [nav_page()]
+
+  @optional_callbacks children: 1, nav_pages: 0
 end

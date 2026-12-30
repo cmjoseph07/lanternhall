@@ -28,6 +28,7 @@ defmodule LanternhallWeb do
       use Phoenix.LiveView
 
       on_mount LanternhallWeb.StaticReload
+      on_mount LanternhallWeb.Nav
 
       unquote(html_helpers())
     end

@@ -4,6 +4,10 @@ import { LiveSocket } from "phoenix_live_view"
 import { hooks as colocatedHooks } from "phoenix-colocated/lanternhall"
 import topbar from "../vendor/topbar"
 
+document.documentElement.dataset.platform = /^(Mac|iPhone|iPad|iPod)/.test(navigator.platform)
+  ? "mac"
+  : "other"
+
 const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute("content")
 const liveSocket = new LiveSocket("/live", Socket, {
   params: { _csrf_token: csrfToken },

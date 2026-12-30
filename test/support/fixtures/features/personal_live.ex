@@ -7,8 +7,8 @@ defmodule Lanternhall.Fixtures.Features.PersonalLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash}>
-      <h1 id="fixture-personal">Disabled fixture page</h1>
+    <Layouts.app flash={@flash} title="Fixture personal" current_path={@current_path}>
+      <p id="fixture-personal">Disabled fixture page</p>
     </Layouts.app>
     """
   end

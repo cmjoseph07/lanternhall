@@ -27,12 +27,19 @@ defmodule LanternhallWeb.Plugs.FeatureGateTest do
   end
 
   describe "a URL with no route" do
-    test "answers 404 with the status message as HTML" do
+    test "answers 404 with the error page, its theme script under the reply's own nonce" do
       response = get("/no-such-page")
+      page = LazyHTML.from_document(response.body)
 
       assert response.status == 404
       assert response.headers["content-type"] == ["text/html; charset=utf-8"]
-      assert response.body == "Not Found"
+      assert response.body =~ ~r/\A<!DOCTYPE html>/
+      assert page |> LazyHTML.query("header h1") |> LazyHTML.text() == "Not Found"
+      assert page |> LazyHTML.query("#error-status") |> LazyHTML.text() |> String.trim() == "404"
+
+      assert [policy] = response.headers["content-security-policy"]
+      assert [_, nonce] = Regex.run(~r/script-src 'self' 'nonce-([^']+)'/, policy)
+      assert page |> LazyHTML.query("script") |> LazyHTML.attribute("nonce") == [nonce]
     end
 
     test "answers 404 with the status message as JSON to a client that asks for JSON" do

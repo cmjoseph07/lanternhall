@@ -32,6 +32,40 @@ defmodule LanternhallWeb.RawHTTPTest do
     RawHTTP.request("GET / HTTP/1.1", [{"host", "localhost"}], "", port: serve(reply, then))
   end
 
+  describe "shape/1" do
+    defp reply(nonce, body) do
+      %{
+        status: 404,
+        headers: %{
+          "content-security-policy" => ["default-src 'none'; script-src 'self' 'nonce-#{nonce}'"],
+          "content-type" => ["text/html; charset=utf-8"]
+        },
+        body: body
+      }
+    end
+
+    test "is the same for two replies that differ only by their own nonce" do
+      assert RawHTTP.shape(reply("first", ~s(<script nonce="first">))) ==
+               RawHTTP.shape(reply("second", ~s(<script nonce="second">)))
+    end
+
+    test "differs for a body that holds a nonce other than the reply's own" do
+      assert RawHTTP.shape(reply("first", ~s(<script nonce="first">))) !=
+               RawHTTP.shape(reply("second", ~s(<script nonce="first">)))
+    end
+
+    test "differs for two bodies that differ outside the nonce" do
+      assert RawHTTP.shape(reply("first", ~s(<script nonce="first">a))) !=
+               RawHTTP.shape(reply("second", ~s(<script nonce="second">b)))
+    end
+
+    test "keeps the body of a reply without a policy as it is" do
+      reply = %{status: 200, headers: %{"content-type" => ["text/plain"]}, body: "ok"}
+
+      assert RawHTTP.shape(reply) == {200, ["text/plain"], ["content-type"], "ok"}
+    end
+  end
+
   test "keeps every value of a repeated header, in the order sent" do
     response =
       get("""

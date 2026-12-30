@@ -46,6 +46,7 @@ defmodule LanternhallWeb.Router do
       pipe_through [:fixture_core_gate, :browser]
 
       live "/", CoreLive
+      live "/fields", FieldsLive
 
       get "/plain", PlainController, :show
       post "/plain", PlainController, :create

@@ -12,14 +12,15 @@ defmodule LanternhallWeb.E2E.Platform.FeatureGateTest do
   @tag browser_errors: [
          "Failed to load resource: the server responded with a status of 404 (Not Found)"
        ]
-  test "following a live link into a disabled feature lands on the plain 404 page",
+  test "following a live link into a disabled feature lands on the 404 page",
        %{conn: conn} do
     conn
     |> visit(~p"/fixtures/core")
     |> assert_has("[data-phx-main].phx-connected")
     |> click_link("#to-fixture-personal", "Disabled fixture page")
     |> assert_path(~p"/fixtures/personal")
-    |> assert_has("body", text: "Not Found", exact: true)
+    |> assert_has("h1", text: "Not Found", exact: true)
+    |> refute_has("#fixture-personal")
   end
 
   describe "the next page loads" do
@@ -68,7 +69,7 @@ defmodule LanternhallWeb.E2E.Platform.FeatureGateTest do
 
   defp assert_not_found_then_home_loads(conn) do
     conn
-    |> assert_has("body", text: "Not Found", exact: true)
+    |> assert_has("h1", text: "Not Found", exact: true)
     |> Playwright.evaluate("document.cookie", &refute(&1 =~ "__phoenix_reload_status__"))
     |> visit(~p"/")
     |> assert_has("#app-version")

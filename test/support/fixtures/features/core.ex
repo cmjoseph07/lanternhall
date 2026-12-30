@@ -19,6 +19,18 @@ defmodule Lanternhall.Fixtures.Features.Core do
     [{Agent, fn -> config.feature_config.fixture_level end}]
   end
 
+  @impl true
+  def nav_pages do
+    [
+      %{
+        label: "Fixture core",
+        path: "/fixtures/core",
+        position: 30,
+        icon: "hero-information-circle"
+      }
+    ]
+  end
+
   defp level(:error), do: {:ok, 1}
   defp level({:ok, level}) when is_integer(level) and level > 0, do: {:ok, level}
   defp level({:ok, level}), do: {:error, "must be a positive integer, got #{inspect(level)}"}

@@ -108,6 +108,13 @@ defmodule Lanternhall.Platform.Features do
     end
   end
 
+  @spec nav_pages() :: [Feature.nav_page()]
+  def nav_pages do
+    Config.get().features
+    |> Enum.flat_map(&returned(&1, :nav_pages))
+    |> Enum.sort_by(& &1.position)
+  end
+
   @doc """
   One supervisor per enabled feature with children, in registry order, with id
   `{:feature, id}`. Child ids then only need to be unique within their feature.
@@ -170,12 +177,15 @@ defmodule Lanternhall.Platform.Features do
     kind: ":core, :personal or :work",
     depends_on: "a list of feature ids",
     config_keys:
-      "a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"
+      "a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function",
+    nav_pages:
+      "a list of maps with exactly the keys label, path, position and icon: a non-empty string, " <>
+        ~s(a string that starts with "/", a positive integer and a string that starts with "hero-")
   ]
 
   defp shape_problems(feature) do
     Enum.flat_map(@shapes, fn {callback, expected} ->
-      value = apply(feature, callback, [])
+      value = returned(feature, callback)
 
       if valid_shape?(callback, value),
         do: [],
@@ -185,6 +195,12 @@ defmodule Lanternhall.Platform.Features do
     end)
   end
 
+  defp returned(feature, :nav_pages) do
+    if implements?(feature, :nav_pages, 0), do: feature.nav_pages(), else: []
+  end
+
+  defp returned(feature, callback), do: apply(feature, callback, [])
+
   defp valid_shape?(:id, id), do: is_atom(id) and id not in [nil, true, false]
   defp valid_shape?(:kind, kind), do: kind in [:core, :personal, :work]
   defp valid_shape?(:depends_on, ids), do: list_of?(ids, &is_atom/1)
@@ -192,8 +208,17 @@ defmodule Lanternhall.Platform.Features do
   defp valid_shape?(:config_keys, keys),
     do: list_of?(keys, &config_key?/1) and keys == Enum.uniq_by(keys, &elem(&1, 0))
 
+  defp valid_shape?(:nav_pages, pages), do: list_of?(pages, &nav_page?/1)
+
   defp config_key?({key, validator}), do: is_atom(key) and is_function(validator, 1)
   defp config_key?(_entry), do: false
+
+  defp nav_page?(%{label: label, path: "/" <> _, position: position, icon: "hero-" <> _} = page) do
+    map_size(page) == 4 and is_binary(label) and label != "" and is_integer(position) and
+      position > 0
+  end
+
+  defp nav_page?(_page), do: false
 
   defp list_of?(value, valid?),
     do: is_list(value) and not List.improper?(value) and Enum.all?(value, valid?)

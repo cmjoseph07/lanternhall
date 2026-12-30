@@ -11,7 +11,7 @@ defmodule LanternhallWeb.E2E.Platform.NavigationTest do
     |> visit(~p"/fixtures/core")
     |> assert_has("[data-phx-main].phx-connected")
     |> Playwright.evaluate("window.__doc = 1")
-    |> click_link("header a", "Lanternhall")
+    |> Playwright.click("header a[aria-label=Lanternhall]")
     |> assert_path(~p"/")
     |> assert_has("#app-version")
     |> assert_has("[data-phx-main].phx-connected")

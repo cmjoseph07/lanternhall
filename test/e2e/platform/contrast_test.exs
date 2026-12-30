@@ -158,13 +158,38 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
     |> assert_pages_contrast(@light)
   end
 
-  defp assert_pages_contrast(conn, theme),
-    do: Enum.reduce(@pages, conn, &assert_page_contrast(&2, &1, theme))
+  @not_found "Failed to load resource: the server responded with a status of 404 (Not Found)"
 
-  defp assert_page_contrast(conn, page, theme) do
+  @tag :capture_log
+  @tag browser_errors: [@not_found, @not_found]
+  test "the error page's text and focus rings meet WCAG 2.2 AA contrast in both themes",
+       %{conn: conn} do
     conn
-    |> visit(page)
+    |> assert_error_page_contrast(@dark)
+    |> visit(~p"/")
     |> assert_has("[data-phx-main].phx-connected")
+    |> choose_theme("light")
+    |> assert_error_page_contrast(@light)
+  end
+
+  defp assert_pages_contrast(conn, theme) do
+    Enum.reduce(@pages, conn, fn page, conn ->
+      conn
+      |> visit(page)
+      |> assert_has("[data-phx-main].phx-connected")
+      |> assert_contrast(page, theme, ~w(focus icon text))
+    end)
+  end
+
+  defp assert_error_page_contrast(conn, theme) do
+    conn
+    |> visit("/no-such-page")
+    |> assert_has("#error-status")
+    |> assert_contrast("/no-such-page", theme, ~w(focus text))
+  end
+
+  defp assert_contrast(conn, page, theme, expected_kinds) do
+    conn
     |> assert_has("html[data-theme=#{theme}]")
     |> Playwright.evaluate(@measure_page, fn measured ->
       kinds = measured |> Enum.map(&(&1["what"] |> String.split(" ") |> hd())) |> Enum.uniq()
@@ -174,9 +199,7 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
             failure = contrast_failure(entry),
             do: "#{theme} #{page}: #{entry["what"]} #{failure}"
 
-      assert Enum.sort(kinds) == ["focus", "icon", "text"],
-             "#{page} measured only #{inspect(kinds)}"
-
+      assert Enum.sort(kinds) == expected_kinds, "#{page} measured only #{inspect(kinds)}"
       assert failures == []
     end)
   end

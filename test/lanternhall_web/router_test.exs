@@ -51,6 +51,23 @@ defmodule LanternhallWeb.RouterTest do
     assert for(view <- views, {StaticReload, :default} not in mount_hooks(view), do: view) == []
   end
 
+  test "every nav page of every feature opens a LiveView, which a number key reaches by live navigation" do
+    pages =
+      for feature <- Features.all(),
+          function_exported?(feature, :nav_pages, 0),
+          page <- feature.nav_pages(),
+          do: page.path
+
+    assert "/fixtures/personal" in pages
+
+    assert Enum.reject(pages, fn path ->
+             match?(
+               %{phoenix_live_view: _},
+               Phoenix.Router.route_info(Router, "GET", path, "localhost")
+             )
+           end) == []
+  end
+
   describe "with every feature disabled" do
     setup context do
       put_install(context, features: [])

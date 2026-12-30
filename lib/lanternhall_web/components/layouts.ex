@@ -1,29 +1,87 @@
 defmodule LanternhallWeb.Layouts do
   use LanternhallWeb, :html
 
+  alias Lanternhall.Platform.Features
+  alias LanternhallWeb.Nav
+
   embed_templates "layouts/*"
 
+  attr :page_title, :string, required: true
+  attr :nonce, :string, required: true
+
+  def head_tags(assigns) do
+    ~H"""
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="" />
+    <.live_title
+      default="Lanternhall"
+      suffix={@page_title && " · Lanternhall"}
+      phx-no-format
+    >{@page_title}</.live_title>
+    <link rel="icon" href={~p"/images/favicon-32.png"} sizes="32x32" type="image/png" />
+    <link rel="icon" href={~p"/images/favicon.svg"} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={~p"/images/apple-touch-icon.png"} />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link phx-track-static rel="stylesheet" href={~p"/assets/css/app.css"} />
+    <.theme_script nonce={@nonce} />
+    """
+  end
+
   attr :flash, :map, required: true
+  attr :title, :string, required: true
+  attr :current_path, :string, required: true
   slot :inner_block, required: true
 
   def app(assigns) do
     ~H"""
-    <header class="navbar px-4 sm:px-6 lg:px-8">
-      <div class="flex-1">
-        <.link navigate={~p"/"} class="text-sm font-semibold">Lanternhall</.link>
-      </div>
-      <div class="flex-none">
+    <div class="grid min-h-dvh grid-cols-[11rem_minmax(0,1fr)] grid-rows-[3rem_minmax(0,1fr)]">
+      <.top_bar title={@title}>
+        <.palette_hint />
         <.theme_toggle />
-      </div>
-    </header>
-
-    <main class="px-4 py-20 sm:px-6 lg:px-8">
-      <div class="mx-auto max-w-2xl space-y-4">
-        {render_slot(@inner_block)}
-      </div>
-    </main>
+      </.top_bar>
+      <Nav.nav pages={Features.nav_pages()} current_path={@current_path} />
+      <main class="min-w-0 p-6">
+        <div class="max-w-3xl space-y-4">
+          {render_slot(@inner_block)}
+        </div>
+      </main>
+    </div>
 
     <.flash_group flash={@flash} />
+    """
+  end
+
+  attr :title, :string, required: true
+  slot :inner_block
+
+  def top_bar(assigns) do
+    ~H"""
+    <header class="sticky top-0 z-40 col-span-full flex h-12 items-center gap-3 border-b border-base-300 bg-base-200 px-4">
+      <.link
+        navigate={~p"/"}
+        aria-label="Lanternhall"
+        class="rounded-field focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <.logo_mark class="size-7" />
+      </.link>
+      <h1 class="min-w-0 flex-1 truncate text-sm font-semibold">{@title}</h1>
+      {render_slot(@inner_block)}
+    </header>
+    """
+  end
+
+  defp palette_hint(assigns) do
+    ~H"""
+    <div
+      id="palette-hint"
+      class="hidden items-center gap-1 text-base-content/70 [[data-platform]_&]:flex"
+    >
+      <span class="sr-only">Command palette</span>
+      <kbd class="kbd kbd-sm [[data-platform=other]_&]:hidden">⌘</kbd>
+      <kbd class="kbd kbd-sm [[data-platform=mac]_&]:hidden">Ctrl</kbd>
+      <kbd class="kbd kbd-sm">K</kbd>
+    </div>
     """
   end
 
@@ -34,7 +92,7 @@ defmodule LanternhallWeb.Layouts do
     <div
       id="flash-group"
       aria-live="polite"
-      class="toast toast-top toast-end top-16 end-4 z-50 sm:end-6 lg:end-8"
+      class="toast toast-top toast-end top-14 end-4 z-50"
     >
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
@@ -168,6 +226,20 @@ defmodule LanternhallWeb.Layouts do
 
     ~H"""
     <span id={@id} role="img" aria-label="Lanternhall" class={["block", @class]}>{@svg}</span>
+    """
+  end
+
+  @logo_mark_path Path.expand("../../../priv/static/images/logo-mark.svg", __DIR__)
+  @external_resource @logo_mark_path
+  @logo_mark_svg @logo_mark_path |> File.read!() |> String.replace(~r/\s*<!--.*?-->/s, "")
+
+  attr :class, :any, default: nil
+
+  defp logo_mark(assigns) do
+    assigns = assign(assigns, :svg, raw(@logo_mark_svg))
+
+    ~H"""
+    <span aria-hidden="true" class={["block", @class]}>{@svg}</span>
     """
   end
 end

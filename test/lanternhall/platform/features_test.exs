@@ -15,6 +15,8 @@ defmodule Lanternhall.Platform.FeaturesTest do
 
   @registry [PlatformFeature, Core, Personal, Work, Integration]
 
+  @nav_page %{label: "Fixture", path: "/fixture", position: 1, icon: "hero-home"}
+
   defp config(features, feature_config) do
     %Config{
       path: "/home/someone/.config/lanternhall/config.exs",
@@ -105,6 +107,40 @@ defmodule Lanternhall.Platform.FeaturesTest do
       assert [depends_on, config_keys] = registry_problems([Invalid.ImproperLists])
       assert depends_on =~ "depends_on/0 return [:fixture_core | :tail]; it must be a list"
       assert config_keys =~ "config_keys/0 return [{:fixture_x, &Function.identity/1} | :tail]"
+    end
+
+    test "accepts nav pages of the shape the behaviour names" do
+      Process.put(Invalid.NavPagesFromProcess, [@nav_page])
+
+      assert Features.validate([Invalid.NavPagesFromProcess]) == :ok
+    end
+
+    for {why, pages} <- [
+          {"that are no list", @nav_page},
+          {"in an improper list", [@nav_page | :tail]},
+          {"with an entry that is no map", ["/fixture"]},
+          {"without an icon", [Map.delete(@nav_page, :icon)]},
+          {"with a key the behaviour does not name", [Map.put(@nav_page, :key, "1")]},
+          {"with an empty label", [%{@nav_page | label: ""}]},
+          {"with a label that is no string", [%{@nav_page | label: :fixture}]},
+          {"with a path that does not start with a slash", [%{@nav_page | path: "fixture"}]},
+          {"with a path that is no string", [%{@nav_page | path: nil}]},
+          {"with position 0", [%{@nav_page | position: 0}]},
+          {"with a position that is no integer", [%{@nav_page | position: 1.5}]},
+          {"with an icon outside heroicons", [%{@nav_page | icon: "home"}]},
+          {"with an icon that is no string", [%{@nav_page | icon: nil}]}
+        ] do
+      test "refuses nav pages #{why}" do
+        pages = unquote(Macro.escape(pages))
+        Process.put(Invalid.NavPagesFromProcess, pages)
+
+        assert registry_problems([Invalid.NavPagesFromProcess]) == [
+                 "has Lanternhall.Fixtures.Features.Invalid.NavPagesFromProcess.nav_pages/0 return " <>
+                   inspect(pages) <>
+                   "; it must be a list of maps with exactly the keys label, path, position and icon: " <>
+                   ~s(a non-empty string, a string that starts with "/", a positive integer and a string that starts with "hero-")
+               ]
+      end
     end
 
     test "refuses a module that does not implement the behaviour" do
@@ -311,6 +347,22 @@ defmodule Lanternhall.Platform.FeaturesTest do
   describe "enabled_ids/0" do
     test "names the enabled set stored at boot, in its order" do
       assert Features.enabled_ids() == [:platform, :fixture_core]
+    end
+  end
+
+  describe "nav_pages/0" do
+    test "lists the enabled features' pages by position, whatever the registry order" do
+      assert Enum.map(Features.nav_pages(), &{&1.position, &1.label, &1.path}) == [
+               {10, "Landing", "/"},
+               {30, "Fixture core", "/fixtures/core"},
+               {1000, "Settings", "/settings"}
+             ]
+    end
+
+    test "leaves out the pages of a feature the install leaves disabled" do
+      [personal] = Personal.nav_pages()
+
+      refute personal in Features.nav_pages()
     end
   end
 
