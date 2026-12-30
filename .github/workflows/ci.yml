@@ -22,9 +22,8 @@ concurrency:
 # and refuses a tool that has no entry.
 # Each job caches its own deps and _build (key starts with the job id): the jobs build
 # different envs, and a shared key would keep only the first job's _build.
-# The deps, _build and PLT keys also carry the hash of mise.lock, so they are rebuilt when
-# any tool's download changes. The version alone is not enough: Dialyzer refuses a PLT
-# made by another build of the same OTP version ("Old PLT file").
+# The deps, _build and PLT keys carry the hash of mise.lock, not the OTP and Elixir versions:
+# Dialyzer refuses a PLT made by another build of the same OTP version ("Old PLT file").
 
 jobs:
   advisories:
@@ -70,13 +69,11 @@ jobs:
           gitleaks git --redact --no-banner --verbose
 
       - &toolchain
-        name: Read toolchain versions
-        id: versions
+        name: Identify the runner image and toolchain
+        id: toolchain
         run: |
-          otp=$(erl -noshell -eval '{ok, V} = file:read_file(filename:join([code:root_dir(), "releases", erlang:system_info(otp_release), "OTP_VERSION"])), io:put_chars(string:trim(V)), halt().')
-          elixir=$(elixir -e 'IO.write(System.version())')
           echo "image=${ImageOS:?}" >> "$GITHUB_OUTPUT"
-          echo "key=${ImageOS:?}-${{ runner.arch }}-otp-${otp}-elixir-${elixir}-${{ hashFiles('mise.lock') }}" >> "$GITHUB_OUTPUT"
+          echo "key=${ImageOS:?}-${{ runner.arch }}-${{ hashFiles('mise.lock') }}" >> "$GITHUB_OUTPUT"
 
       - &mix_cache
         name: Cache deps and _build
@@ -85,8 +82,8 @@ jobs:
           path: |
             deps
             _build
-          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
-          restore-keys: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-
+          key: mix-${{ github.job }}-${{ steps.toolchain.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
+          restore-keys: mix-${{ github.job }}-${{ steps.toolchain.outputs.key }}-
 
       - &hex
         name: Install Hex and rebar3
@@ -110,8 +107,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .plts
-          key: plt-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs') }}
-          restore-keys: plt-${{ steps.versions.outputs.key }}-
+          key: plt-${{ steps.toolchain.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs') }}
+          restore-keys: plt-${{ steps.toolchain.outputs.key }}-
 
       - name: Build Dialyzer PLT
         run: mix dialyzer --plt
@@ -146,7 +143,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ steps.versions.outputs.image }}-${{ runner.arch }}-${{ hashFiles('assets/pnpm-lock.yaml') }}
+          key: playwright-${{ steps.toolchain.outputs.image }}-${{ runner.arch }}-${{ hashFiles('assets/pnpm-lock.yaml') }}
 
       # Downloads Chromium only on a cache miss; always installs its system libraries.
       - name: Install Chromium
