@@ -52,9 +52,11 @@ defmodule Lanternhall.ApplicationTest do
   end
 
   defp app_env(tmp_dir) do
-    [Path.join(@config_dir, "config.exs"), Path.join(@config_dir, "runtime.exs")]
-    |> Enum.map(&Config.Reader.read!(&1, env: :test))
-    |> Enum.reduce(&Config.Reader.merge(&2, &1))
+    compile_time = Config.Reader.read!(Path.join(@config_dir, "config.exs"), env: :test)
+    runtime = Config.Reader.read!(Path.join(@config_dir, "runtime.exs"), env: :test)
+
+    compile_time
+    |> Config.Reader.merge(runtime)
     |> Config.Reader.merge(
       lanternhall: [
         {Lanternhall.Repo, database: Path.join(tmp_dir, "boot.db")},

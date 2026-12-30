@@ -1,33 +1,24 @@
 defmodule Lanternhall.EnvConfigTest do
   use ExUnit.Case, async: false
 
-  @moduletag :tmp_dir
-
   @config_dir Path.expand("../../config", __DIR__)
   @repo_root Path.expand("../..", __DIR__)
+  @personal_example Path.join(@config_dir, "install/personal.example.exs")
 
+  @work_install Path.expand("../support/fixtures/install/work.exs", __DIR__)
   @prod_port 4321
-
   @prod_database "/nonexistent/lanternhall.db"
 
-  setup %{tmp_dir: tmp_dir} do
-    install = Path.join(tmp_dir, "install.exs")
-
-    File.write!(install, """
-    import Config
-
-    config :lanternhall, :install,
-      kind: :work, port: #{@prod_port}, modules: [], time_zone: "Etc/UTC"
-    """)
-
-    {:ok, install: install}
-  end
+  @default_vars %{
+    "LANTERNHALL_CONFIG" => @work_install,
+    "DATABASE_PATH" => @prod_database,
+    "SECRET_KEY_BASE" => "test-only"
+  }
 
   for {env, port} <- [dev: 4000, test: 4002, prod: @prod_port] do
     describe "#{env} endpoint" do
-      setup %{install: install} do
-        config = runtime_config(unquote(env), %{"LANTERNHALL_CONFIG" => install})
-        {:ok, endpoint: config[:lanternhall][LanternhallWeb.Endpoint]}
+      setup do
+        {:ok, endpoint: endpoint(unquote(env))}
       end
 
       test "binds to loopback only", %{endpoint: endpoint} do
@@ -56,43 +47,31 @@ defmodule Lanternhall.EnvConfigTest do
 
   # Browsers send a host's cookies to every port on it, so envs sharing a cookie name on
   # one machine would overwrite each other's session and CSRF token.
-  test "dev, test and prod each name their session cookie differently", %{install: install} do
-    names =
-      for env <- [:dev, :test, :prod] do
-        runtime_config(env, %{"LANTERNHALL_CONFIG" => install})[:lanternhall][:session_cookie]
-      end
+  test "dev, test and prod each name their session cookie differently" do
+    names = for env <- [:dev, :test, :prod], do: app_config(env)[:session_cookie]
 
     assert Enum.all?(names, &is_binary/1)
     assert names == Enum.uniq(names)
   end
 
-  test "prod stops when SECRET_KEY_BASE is unset", %{install: install} do
+  test "prod stops when SECRET_KEY_BASE is unset" do
     assert_raise RuntimeError, ~r/SECRET_KEY_BASE is missing/, fn ->
-      runtime_config(:prod, %{"LANTERNHALL_CONFIG" => install, "SECRET_KEY_BASE" => nil})
+      app_config(:prod, %{"SECRET_KEY_BASE" => nil})
     end
   end
 
-  test "prod serves HTTP when PHX_SERVER is set", %{install: install} do
-    vars = %{"LANTERNHALL_CONFIG" => install, "PHX_SERVER" => "true"}
-    endpoint = runtime_config(:prod, vars)[:lanternhall][LanternhallWeb.Endpoint]
-
-    assert endpoint[:server] == true
+  test "prod serves HTTP when PHX_SERVER is set" do
+    assert endpoint(:prod, %{"PHX_SERVER" => "true"})[:server] == true
   end
 
-  test "prod leaves `server` unset when PHX_SERVER is unset", %{install: install} do
-    vars = %{"LANTERNHALL_CONFIG" => install, "PHX_SERVER" => nil}
-    endpoint = runtime_config(:prod, vars)[:lanternhall][LanternhallWeb.Endpoint]
-
-    refute Keyword.has_key?(endpoint, :server)
+  test "prod leaves `server` unset when PHX_SERVER is unset" do
+    refute Keyword.has_key?(endpoint(:prod, %{"PHX_SERVER" => nil}), :server)
   end
 
   describe "database" do
-    test "dev, test and prod each use their own file", %{install: install} do
+    test "dev, test and prod each use their own file" do
       databases =
-        for env <- [:dev, :test, :prod] do
-          config = runtime_config(env, %{"LANTERNHALL_CONFIG" => install})
-          {env, config[:lanternhall][Lanternhall.Repo][:database]}
-        end
+        for env <- [:dev, :test, :prod], do: {env, app_config(env)[Lanternhall.Repo][:database]}
 
       assert databases == [
                dev: Path.join(@repo_root, "lanternhall_dev.db"),
@@ -105,20 +84,20 @@ defmodule Lanternhall.EnvConfigTest do
       assert Lanternhall.Repo.config()[:database] == Path.join(@repo_root, "lanternhall_test.db")
     end
 
-    test "prod stops when DATABASE_PATH is unset", %{install: install} do
+    test "prod stops when DATABASE_PATH is unset" do
       assert_raise RuntimeError, ~r/DATABASE_PATH is missing/, fn ->
-        runtime_config(:prod, %{"LANTERNHALL_CONFIG" => install, "DATABASE_PATH" => nil})
+        app_config(:prod, %{"DATABASE_PATH" => nil})
       end
     end
   end
 
   describe "env-only code" do
-    test "only test compiles the fixture features' routes", %{install: install} do
-      assert flag_per_env(:fixture_routes, install) == [dev: false, test: true, prod: false]
+    test "only test compiles the fixture features' routes" do
+      assert flag_per_env(:fixture_routes) == [dev: false, test: true, prod: false]
     end
 
-    test "only dev compiles the LiveDashboard route", %{install: install} do
-      assert flag_per_env(:dev_routes, install) == [dev: true, test: false, prod: false]
+    test "only dev compiles the LiveDashboard route" do
+      assert flag_per_env(:dev_routes) == [dev: true, test: false, prod: false]
     end
 
     for app <- [:phoenix_live_dashboard, :phoenix_live_reload] do
@@ -133,27 +112,22 @@ defmodule Lanternhall.EnvConfigTest do
     @dev_only_keys [:code_reloader, :debug_errors, :live_reload, :watchers]
 
     for env <- [:test, :prod], phx_server <- [nil, "true"] do
-      test "the #{env} endpoint sets no dev-only key, PHX_SERVER #{inspect(phx_server)}",
-           %{install: install} do
-        vars = %{"LANTERNHALL_CONFIG" => install, "PHX_SERVER" => unquote(phx_server)}
-        endpoint = runtime_config(unquote(env), vars)[:lanternhall][LanternhallWeb.Endpoint]
+      test "the #{env} endpoint sets no dev-only key, PHX_SERVER #{inspect(phx_server)}" do
+        endpoint = endpoint(unquote(env), %{"PHX_SERVER" => unquote(phx_server)})
 
         assert Keyword.take(endpoint, @dev_only_keys) == []
       end
     end
 
-    test "the dev endpoint sets every dev-only key", %{install: install} do
-      config = runtime_config(:dev, %{"LANTERNHALL_CONFIG" => install})
-      endpoint = config[:lanternhall][LanternhallWeb.Endpoint]
+    test "the dev endpoint sets every dev-only key" do
+      endpoint = endpoint(:dev)
 
       assert Enum.filter(@dev_only_keys, &endpoint[&1]) == @dev_only_keys
     end
 
     for env <- [:dev, :prod] do
-      test "the #{env} registry holds no fixture features", %{install: install} do
-        config = runtime_config(unquote(env), %{"LANTERNHALL_CONFIG" => install})
-
-        assert config[:lanternhall][:features] == [Lanternhall.Platform.PlatformFeature]
+      test "the #{env} registry holds no fixture features" do
+        assert app_config(unquote(env))[:features] == [Lanternhall.Platform.PlatformFeature]
       end
     end
   end
@@ -161,65 +135,57 @@ defmodule Lanternhall.EnvConfigTest do
   describe "install config" do
     for env <- [:dev, :test], {value, state} <- [{nil, "unset"}, {"", "empty"}] do
       test "#{env} defaults to the synthetic personal example when LANTERNHALL_CONFIG is #{state}" do
-        config = runtime_config(unquote(env), %{"LANTERNHALL_CONFIG" => unquote(value)})
+        config = app_config(unquote(env), %{"LANTERNHALL_CONFIG" => unquote(value)})
 
-        assert config[:lanternhall][:install].path ==
-                 Path.join(@config_dir, "install/personal.example.exs")
+        assert config[:install].path == @personal_example
       end
     end
 
+    @tag :tmp_dir
     test "prod without LANTERNHALL_CONFIG reads $XDG_CONFIG_HOME/lanternhall/config.exs",
-         %{install: install, tmp_dir: tmp_dir} do
+         %{tmp_dir: tmp_dir} do
       path = Path.join([tmp_dir, "lanternhall", "config.exs"])
       File.mkdir_p!(Path.dirname(path))
-      File.cp!(install, path)
+      File.cp!(@work_install, path)
 
-      config = runtime_config(:prod, %{"LANTERNHALL_CONFIG" => nil, "XDG_CONFIG_HOME" => tmp_dir})
+      config = app_config(:prod, %{"LANTERNHALL_CONFIG" => nil, "XDG_CONFIG_HOME" => tmp_dir})
 
-      assert %{path: ^path, kind: :work} = config[:lanternhall][:install]
+      assert %{path: ^path, kind: :work} = config[:install]
     end
 
-    test "dev honours LANTERNHALL_CONFIG", %{install: install} do
-      config = runtime_config(:dev, %{"LANTERNHALL_CONFIG" => install})
-      assert %{path: ^install, kind: :work} = config[:lanternhall][:install]
+    test "dev honours LANTERNHALL_CONFIG" do
+      config = app_config(:dev, %{"LANTERNHALL_CONFIG" => @work_install})
+      assert %{path: @work_install, kind: :work} = config[:install]
     end
 
-    test "test takes the synthetic personal example even when LANTERNHALL_CONFIG names a file",
-         %{install: install} do
-      config = runtime_config(:test, %{"LANTERNHALL_CONFIG" => install})
-
-      assert config[:lanternhall][:install].path ==
-               Path.join(@config_dir, "install/personal.example.exs")
+    test "test takes the synthetic personal example even when LANTERNHALL_CONFIG names a file" do
+      config = app_config(:test, %{"LANTERNHALL_CONFIG" => @work_install})
+      assert config[:install].path == @personal_example
     end
 
-    test "prod stops with the problem named when the file is bad", %{install: install} do
-      bad = install <> ".bad"
+    @tag :tmp_dir
+    test "prod stops with the problem named when the file is bad", %{tmp_dir: tmp_dir} do
+      bad = Path.join(tmp_dir, "bad.exs")
       File.write!(bad, "import Config\nconfig :lanternhall, :install, kind: :home\n")
 
       assert_raise RuntimeError, ~r/^lanternhall config: :kind must be :personal or :work/, fn ->
-        runtime_config(:prod, %{"LANTERNHALL_CONFIG" => bad})
+        app_config(:prod, %{"LANTERNHALL_CONFIG" => bad})
       end
     end
   end
 
-  defp runtime_config(env, vars) do
-    prod_vars = %{
-      "DATABASE_PATH" => @prod_database,
-      "SECRET_KEY_BASE" => "test-only"
-    }
+  defp endpoint(env, vars \\ %{}), do: app_config(env, vars)[LanternhallWeb.Endpoint]
 
-    with_env_vars(Map.merge(prod_vars, vars), fn ->
-      compile_time = Config.Reader.read!(Path.join(@config_dir, "config.exs"), env: env)
-      runtime = Config.Reader.read!(Path.join(@config_dir, "runtime.exs"), env: env)
-      Config.Reader.merge(compile_time, runtime)
-    end)
+  defp flag_per_env(key) do
+    for env <- [:dev, :test, :prod], do: {env, app_config(env)[key] not in [nil, false]}
   end
 
-  defp flag_per_env(key, install) do
-    for env <- [:dev, :test, :prod] do
-      config = runtime_config(env, %{"LANTERNHALL_CONFIG" => install})
-      {env, config[:lanternhall][key] not in [nil, false]}
-    end
+  defp app_config(env, vars \\ %{}) do
+    with_env_vars(Map.merge(@default_vars, vars), fn ->
+      compile_time = Config.Reader.read!(Path.join(@config_dir, "config.exs"), env: env)
+      runtime = Config.Reader.read!(Path.join(@config_dir, "runtime.exs"), env: env)
+      Config.Reader.merge(compile_time, runtime)[:lanternhall]
+    end)
   end
 
   defp with_env_vars(vars, fun) do
