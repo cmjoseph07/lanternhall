@@ -32,7 +32,8 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -55,7 +56,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+      - &mise
+        uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         with:
           version: 2026.11.7
 
@@ -67,7 +69,8 @@ jobs:
           fi
           gitleaks git --redact --no-banner --verbose
 
-      - name: Read toolchain versions
+      - &toolchain
+        name: Read toolchain versions
         id: versions
         run: |
           otp=$(erl -noshell -eval '{ok, V} = file:read_file(filename:join([code:root_dir(), "releases", erlang:system_info(otp_release), "OTP_VERSION"])), io:put_chars(string:trim(V)), halt().')
@@ -75,7 +78,8 @@ jobs:
           echo "image=${ImageOS:?}" >> "$GITHUB_OUTPUT"
           echo "key=${ImageOS:?}-${{ runner.arch }}-otp-${otp}-elixir-${elixir}-${{ hashFiles('mise.lock') }}" >> "$GITHUB_OUTPUT"
 
-      - name: Cache deps and _build
+      - &mix_cache
+        name: Cache deps and _build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -84,15 +88,18 @@ jobs:
           key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
           restore-keys: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-
 
-      - name: Install Hex and rebar3
+      - &hex
+        name: Install Hex and rebar3
         run: |
           mix local.hex 2.6.0 --force
           mix local.rebar --force
 
-      - name: Fetch deps
+      - &deps
+        name: Fetch deps
         run: mix deps.get --check-locked
 
-      - name: Install JS dev tools
+      - &js_tools
+        name: Install JS dev tools
         run: pnpm --dir assets install --frozen-lockfile
 
       - name: Format, compile, Credo, Sobelow, Biome, tests with coverage gate
@@ -127,41 +134,13 @@ jobs:
     env:
       MIX_ENV: test
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
-        with:
-          version: 2026.11.7
-
-      - name: Read toolchain versions
-        id: versions
-        run: |
-          otp=$(erl -noshell -eval '{ok, V} = file:read_file(filename:join([code:root_dir(), "releases", erlang:system_info(otp_release), "OTP_VERSION"])), io:put_chars(string:trim(V)), halt().')
-          elixir=$(elixir -e 'IO.write(System.version())')
-          echo "image=${ImageOS:?}" >> "$GITHUB_OUTPUT"
-          echo "key=${ImageOS:?}-${{ runner.arch }}-otp-${otp}-elixir-${elixir}-${{ hashFiles('mise.lock') }}" >> "$GITHUB_OUTPUT"
-
-      - name: Cache deps and _build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            deps
-            _build
-          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
-          restore-keys: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-
-
-      - name: Install Hex and rebar3
-        run: |
-          mix local.hex 2.6.0 --force
-          mix local.rebar --force
-
-      - name: Fetch deps
-        run: mix deps.get --check-locked
-
-      - name: Install JS dev tools
-        run: pnpm --dir assets install --frozen-lockfile
+      - *checkout
+      - *mise
+      - *toolchain
+      - *mix_cache
+      - *hex
+      - *deps
+      - *js_tools
 
       - name: Cache Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -196,38 +175,12 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
-        with:
-          version: 2026.11.7
-
-      - name: Read toolchain versions
-        id: versions
-        run: |
-          otp=$(erl -noshell -eval '{ok, V} = file:read_file(filename:join([code:root_dir(), "releases", erlang:system_info(otp_release), "OTP_VERSION"])), io:put_chars(string:trim(V)), halt().')
-          elixir=$(elixir -e 'IO.write(System.version())')
-          echo "image=${ImageOS:?}" >> "$GITHUB_OUTPUT"
-          echo "key=${ImageOS:?}-${{ runner.arch }}-otp-${otp}-elixir-${elixir}-${{ hashFiles('mise.lock') }}" >> "$GITHUB_OUTPUT"
-
-      - name: Cache deps and _build
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            deps
-            _build
-          key: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-${{ hashFiles('mix.lock', 'mix.exs', 'config/*.exs') }}
-          restore-keys: mix-${{ github.job }}-${{ steps.versions.outputs.key }}-
-
-      - name: Install Hex and rebar3
-        run: |
-          mix local.hex 2.6.0 --force
-          mix local.rebar --force
-
-      - name: Fetch deps
-        run: mix deps.get --check-locked
+      - *checkout
+      - *mise
+      - *toolchain
+      - *mix_cache
+      - *hex
+      - *deps
 
       - name: Compile
         run: mix compile --warnings-as-errors
