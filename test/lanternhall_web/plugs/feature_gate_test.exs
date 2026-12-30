@@ -10,6 +10,14 @@ defmodule LanternhallWeb.Plugs.FeatureGateTest do
     RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:#{@port}"}, {"accept", accept}])
   end
 
+  defp get_with_reload_status(path) do
+    RawHTTP.request("GET #{path} HTTP/1.1", [
+      {"host", "localhost:#{@port}"},
+      {"accept", "text/html"},
+      {"cookie", "__phoenix_reload_status__=any"}
+    ])
+  end
+
   defp post(path) do
     RawHTTP.request("POST #{path} HTTP/1.1", [
       {"host", "localhost:#{@port}"},
@@ -58,6 +66,16 @@ defmodule LanternhallWeb.Plugs.FeatureGateTest do
              RawHTTP.shape(get("/no-such-page?_format=json"))
 
     assert RawHTTP.shape(post("/fixtures/personal/plain")) == RawHTTP.shape(post("/no-such-page"))
+  end
+
+  test "a disabled feature's plain route expires a reload status cookie exactly like a URL with no route" do
+    disabled = get_with_reload_status("/fixtures/personal/plain")
+    missing = get_with_reload_status("/no-such-page")
+
+    assert [expiry] = disabled.headers["set-cookie"]
+    assert expiry =~ ~r/^__phoenix_reload_status__=;.*max-age=0/
+    assert missing.headers["set-cookie"] == [expiry]
+    assert RawHTTP.shape(disabled) == RawHTTP.shape(missing)
   end
 
   test "raises for an id no feature has, so a mistyped gate fails loudly" do

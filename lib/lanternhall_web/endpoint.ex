@@ -86,5 +86,18 @@ defmodule LanternhallWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
+  plug :expire_reload_status
   plug LanternhallWeb.Router
+
+  @reload_status_cookie "__phoenix_reload_status__"
+
+  defp expire_reload_status(conn, _opts) do
+    conn = Plug.Conn.fetch_cookies(conn)
+
+    if is_map_key(conn.req_cookies, @reload_status_cookie) do
+      Plug.Conn.delete_resp_cookie(conn, @reload_status_cookie)
+    else
+      conn
+    end
+  end
 end

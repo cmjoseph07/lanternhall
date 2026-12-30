@@ -11,6 +11,14 @@ defmodule LanternhallWeb.FeatureGateTest do
     RawHTTP.request("GET #{path} HTTP/1.1", [{"host", "localhost:#{@port}"}, {"accept", accept}])
   end
 
+  defp raw_get_with_reload_status(path) do
+    RawHTTP.request("GET #{path} HTTP/1.1", [
+      {"host", "localhost:#{@port}"},
+      {"accept", "text/html"},
+      {"cookie", "__phoenix_reload_status__=any"}
+    ])
+  end
+
   test "an enabled feature's LiveView mounts", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/fixtures/core")
 
@@ -30,6 +38,16 @@ defmodule LanternhallWeb.FeatureGateTest do
 
     assert RawHTTP.shape(raw_get("/fixtures/personal?_format=json")) ==
              RawHTTP.shape(raw_get("/no-such-page?_format=json"))
+  end
+
+  test "a disabled feature's LiveView expires a reload status cookie exactly like a URL with no route" do
+    disabled = raw_get_with_reload_status("/fixtures/personal")
+    missing = raw_get_with_reload_status("/no-such-page")
+
+    assert [expiry] = disabled.headers["set-cookie"]
+    assert expiry =~ ~r/^__phoenix_reload_status__=;.*max-age=0/
+    assert missing.headers["set-cookie"] == [expiry]
+    assert RawHTTP.shape(disabled) == RawHTTP.shape(missing)
   end
 
   test "live navigation into a disabled feature's LiveView ends in the 404 reply", %{conn: conn} do
