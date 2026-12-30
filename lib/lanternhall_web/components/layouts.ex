@@ -28,48 +28,50 @@ defmodule LanternhallWeb.Layouts do
   end
 
   attr :flash, :map, required: true
-  attr :id, :string, default: "flash-group"
 
   def flash_group(assigns) do
     ~H"""
     <div
-      id={@id}
+      id="flash-group"
       aria-live="polite"
       class="toast toast-top toast-end top-16 end-4 z-50 sm:end-6 lg:end-8"
     >
       <.flash kind={:info} flash={@flash} />
       <.flash kind={:error} flash={@flash} />
-
-      <.flash
+      <.reconnect_notice
         id="client-error"
-        kind={:error}
+        while=".phx-client-error"
         title="Can't reach Lanternhall"
-        phx-disconnected={
-          show(".phx-client-error #client-error")
-          |> JS.remove_attribute("hidden", to: ".phx-client-error #client-error")
-        }
-        phx-connected={hide("#client-error") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        Attempting to reconnect
-        <.icon name="hero-arrow-path-micro" class="ml-1 size-4 motion-safe:animate-spin" />
-      </.flash>
-
-      <.flash
+      />
+      <.reconnect_notice
         id="server-error"
-        kind={:error}
+        while=".phx-server-error"
         title="This page ran into an error"
-        phx-disconnected={
-          show(".phx-server-error #server-error")
-          |> JS.remove_attribute("hidden", to: ".phx-server-error #server-error")
-        }
-        phx-connected={hide("#server-error") |> JS.set_attribute({"hidden", ""})}
-        hidden
-      >
-        Attempting to reconnect
-        <.icon name="hero-arrow-path-micro" class="ml-1 size-4 motion-safe:animate-spin" />
-      </.flash>
+      />
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :while, :string, required: true
+  attr :title, :string, required: true
+
+  defp reconnect_notice(assigns) do
+    ~H"""
+    <.flash
+      id={@id}
+      kind={:error}
+      title={@title}
+      phx-disconnected={
+        show("#{@while} ##{@id}")
+        |> JS.remove_attribute("hidden", to: "#{@while} ##{@id}")
+      }
+      phx-connected={hide("##{@id}") |> JS.set_attribute({"hidden", ""})}
+      hidden
+    >
+      Attempting to reconnect
+      <.icon name="hero-arrow-path-micro" class="ml-1 size-4 motion-safe:animate-spin" />
+    </.flash>
     """
   end
 
