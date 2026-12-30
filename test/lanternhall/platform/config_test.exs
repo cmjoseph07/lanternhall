@@ -9,6 +9,7 @@ defmodule Lanternhall.Platform.ConfigTest do
   @home %{"HOME" => "/home/someone"}
   @examples_dir Path.expand("../../../config/install", __DIR__)
   @features [PlatformFeature, Core, Personal, Work, Integration]
+  @not_allowed "is not allowed; the file holds only config :lanternhall, :install"
 
   defp write_config(tmp_dir, body) do
     path = Path.join(tmp_dir, "config.exs")
@@ -24,9 +25,19 @@ defmodule Lanternhall.Platform.ConfigTest do
     [kind: :personal, port: 4100, modules: [], time_zone: "Europe/London"]
   end
 
-  defp errors_for(tmp_dir, install, env \\ @home) do
-    assert {:error, errors} = tmp_dir |> write_install(install) |> Config.check(env, @features)
+  defp errors(path, env \\ @home) do
+    assert {:error, errors} = Config.check(path, env, @features)
     errors
+  end
+
+  defp errors_for(tmp_dir, install, env \\ @home) do
+    tmp_dir |> write_install(install) |> errors(env)
+  end
+
+  defp read_error(tmp_dir, body) do
+    path = write_config(tmp_dir, body)
+    assert [{^path, "could not be read: " <> reason}] = errors(path)
+    reason
   end
 
   describe "check/3 with a valid file" do
@@ -114,46 +125,35 @@ defmodule Lanternhall.Platform.ConfigTest do
     test "a missing file names the path", %{tmp_dir: tmp_dir} do
       path = Path.join(tmp_dir, "missing.exs")
 
-      assert Config.check(path, @home, @features) ==
-               {:error,
-                [
-                  {path,
-                   "does not exist; copy config/install/personal.example.exs there or set LANTERNHALL_CONFIG"}
-                ]}
+      assert errors(path) == [
+               {path,
+                "does not exist; copy config/install/personal.example.exs there or set LANTERNHALL_CONFIG"}
+             ]
     end
 
     test "a directory instead of a file names the path", %{tmp_dir: tmp_dir} do
-      assert {:error, [{^tmp_dir, "is not a regular file"}]} =
-               Config.check(tmp_dir, @home, @features)
+      assert errors(tmp_dir) == [{tmp_dir, "is not a regular file"}]
     end
 
     test "a syntax error gives one line naming the line and the error", %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, "config :lanternhall, :install, kind:\n")
-
-      assert Config.check(path, @home, @features) ==
-               {:error,
-                [{path, "could not be read: line 3: syntax error: expression is incomplete"}]}
+      assert read_error(tmp_dir, "config :lanternhall, :install, kind:\n") ==
+               "line 3: syntax error: expression is incomplete"
     end
 
     test "an unclosed bracket names the line that opens it", %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, "config :lanternhall, :install, [\n  kind: :personal\n\n")
-
-      assert Config.check(path, @home, @features) ==
-               {:error, [{path, "could not be read: line 3: missing terminator: ]"}]}
+      assert read_error(tmp_dir, "config :lanternhall, :install, [\n  kind: :personal\n\n") ==
+               "line 3: missing terminator: ]"
     end
 
     test "a wrong closing bracket names its own line", %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, "config :lanternhall, :install, [\n  kind: :personal\n)\n")
-
-      assert Config.check(path, @home, @features) ==
-               {:error, [{path, "could not be read: line 5: unexpected token: )"}]}
+      assert read_error(tmp_dir, "config :lanternhall, :install, [\n  kind: :personal\n)\n") ==
+               "line 5: unexpected token: )"
     end
 
     test "a syntax error in an imported file names the import's line and that file",
          %{tmp_dir: tmp_dir} do
       imported = Path.join(tmp_dir, "imported.exs")
       shown = Path.relative_to_cwd(imported)
-      path = write_config(tmp_dir, ~s|import_config "imported.exs"\n|)
 
       for {body, reason} <- [
             {"config :lanternhall, :install, kind:\n",
@@ -162,19 +162,14 @@ defmodule Lanternhall.Platform.ConfigTest do
              "mismatched delimiter found on #{shown}:2:1: error: unexpected token: )"}
           ] do
         File.write!(imported, body)
-
-        assert Config.check(path, @home, @features) ==
-                 {:error, [{path, "could not be read: line 3: #{reason}"}]}
+        assert read_error(tmp_dir, ~s|import_config "imported.exs"\n|) == "line 3: #{reason}"
       end
     end
 
     test "a file that is not valid UTF-8 gives one line without a line number",
          %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, <<"config :lanternhall, :install, kind: \"", 255, "\"\n">>)
-
-      assert Config.check(path, @home, @features) ==
-               {:error,
-                [{path, "could not be read: invalid encoding starting at <<255, 34, 10>>"}]}
+      assert read_error(tmp_dir, <<"config :lanternhall, :install, kind: \"", 255, "\"\n">>) ==
+               "invalid encoding starting at <<255, 34, 10>>"
     end
 
     test "a time zone written without its quotes names the line of the value",
@@ -187,12 +182,7 @@ defmodule Lanternhall.Platform.ConfigTest do
         time_zone: America/Chicago
       """
 
-      assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
-               {:error,
-                [
-                  {Path.join(tmp_dir, "config.exs"),
-                   "could not be read: line 7: bad argument in arithmetic expression"}
-                ]}
+      assert read_error(tmp_dir, body) == "line 7: bad argument in arithmetic expression"
     end
 
     test "a relative path still names the line", %{tmp_dir: tmp_dir} do
@@ -201,49 +191,33 @@ defmodule Lanternhall.Platform.ConfigTest do
             {~s|raise "not today"\n|, "not today"}
           ] do
         relative = tmp_dir |> write_config(body) |> Path.relative_to_cwd()
-
-        assert Config.check(relative, @home, @features) ==
-                 {:error, [{relative, "could not be read: line 3: #{reason}"}]}
+        assert errors(relative) == [{relative, "could not be read: line 3: #{reason}"}]
       end
     end
 
     test "a file that raises inside a call gives one line naming the line and the error",
          %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, ~s|System.fetch_env!("LANTERNHALL_NO_SUCH_VARIABLE")\n|)
-
-      assert Config.check(path, @home, @features) ==
-               {:error,
-                [
-                  {path,
-                   "could not be read: line 3: could not fetch environment variable " <>
-                     "\"LANTERNHALL_NO_SUCH_VARIABLE\" because it is not set"}
-                ]}
+      assert read_error(tmp_dir, ~s|System.fetch_env!("LANTERNHALL_NO_SUCH_VARIABLE")\n|) ==
+               "line 3: could not fetch environment variable " <>
+                 "\"LANTERNHALL_NO_SUCH_VARIABLE\" because it is not set"
     end
 
     test "a file that throws when evaluated gives one line naming the line and the value",
          %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, "throw(:not_today)\n")
-
-      assert Config.check(path, @home, @features) ==
-               {:error, [{path, "could not be read: line 3: it threw :not_today"}]}
+      assert read_error(tmp_dir, "throw(:not_today)\n") == "line 3: it threw :not_today"
     end
 
     test "a file that exits when evaluated gives one line naming the line and the reason",
          %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, "exit(:not_today)\n")
-
-      assert Config.check(path, @home, @features) ==
-               {:error, [{path, "could not be read: line 3: it exited with :not_today"}]}
+      assert read_error(tmp_dir, "exit(:not_today)\n") == "line 3: it exited with :not_today"
     end
 
     # The compiler reports these as diagnostics; the exception it then raises says only
     # "cannot compile file (errors have been logged)".
     test "an atom written without its colon gives one line naming the line and the variable",
          %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, "config :lanternhall, :install,\n  kind: personal\n")
-
-      assert Config.check(path, @home, @features) ==
-               {:error, [{path, ~s(could not be read: line 4: undefined variable "personal")}]}
+      assert read_error(tmp_dir, "config :lanternhall, :install,\n  kind: personal\n") ==
+               ~s(line 4: undefined variable "personal")
     end
 
     test "a file without import Config gives one line naming the line and the call",
@@ -251,22 +225,17 @@ defmodule Lanternhall.Platform.ConfigTest do
       path = Path.join(tmp_dir, "config.exs")
       File.write!(path, "config :lanternhall, :install, #{inspect(valid_install())}\n")
 
-      assert Config.check(path, @home, @features) ==
-               {:error,
-                [
-                  {path,
-                   "could not be read: line 1: undefined function config/3 (there is no such import)"}
-                ]}
+      assert errors(path) == [
+               {path,
+                "could not be read: line 1: undefined function config/3 (there is no such import)"}
+             ]
     end
 
     # The compiler gives a position as a line or as {line, column}; code parsed with
     # columns is the way to get the second form from a config file.
     test "a compile error reported with a column still names its line", %{tmp_dir: tmp_dir} do
       body = ~s|Code.eval_quoted(Code.string_to_quoted!("personal", columns: true))\n|
-      path = write_config(tmp_dir, body)
-
-      assert Config.check(path, @home, @features) ==
-               {:error, [{path, ~s(could not be read: line 1: undefined variable "personal")}]}
+      assert read_error(tmp_dir, body) == ~s(line 1: undefined variable "personal")
     end
 
     test "each compile error in the file gets its own line", %{tmp_dir: tmp_dir} do
@@ -279,20 +248,16 @@ defmodule Lanternhall.Platform.ConfigTest do
 
       path = write_config(tmp_dir, body)
 
-      assert Config.check(path, @home, @features) ==
-               {:error,
-                [
-                  {path, ~s(could not be read: line 4: undefined variable "first")},
-                  {path, ~s(could not be read: line 5: undefined variable "second")}
-                ]}
+      assert errors(path) == [
+               {path, ~s(could not be read: line 4: undefined variable "first")},
+               {path, ~s(could not be read: line 5: undefined variable "second")}
+             ]
     end
 
     test "a file without the install block names :install", %{tmp_dir: tmp_dir} do
-      path = write_config(tmp_dir, "")
-
-      assert Config.check(path, @home, @features) ==
-               {:error,
-                [{:install, "is missing; the file must set config :lanternhall, :install"}]}
+      assert tmp_dir |> write_config("") |> errors() == [
+               {:install, "is missing; the file must set config :lanternhall, :install"}
+             ]
     end
 
     test "other config apps and keys are refused, each named as a config call",
@@ -304,16 +269,11 @@ defmodule Lanternhall.Platform.ConfigTest do
       config :logger, level: :debug
       """
 
-      assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
-               {:error,
-                [
-                  {"config :lanternhall, :repo",
-                   "is not allowed; the file holds only config :lanternhall, :install"},
-                  {"config :lanternhall, Lanternhall.Repo",
-                   "is not allowed; the file holds only config :lanternhall, :install"},
-                  {"config :logger",
-                   "is not allowed; the file holds only config :lanternhall, :install"}
-                ]}
+      assert tmp_dir |> write_config(body) |> errors() == [
+               {"config :lanternhall, :repo", @not_allowed},
+               {"config :lanternhall, Lanternhall.Repo", @not_allowed},
+               {"config :logger", @not_allowed}
+             ]
     end
 
     test "a file with other keys and no install block names both", %{tmp_dir: tmp_dir} do
@@ -322,15 +282,11 @@ defmodule Lanternhall.Platform.ConfigTest do
       config :logger, level: :debug
       """
 
-      assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
-               {:error,
-                [
-                  {:install, "is missing; the file must set config :lanternhall, :install"},
-                  {"config :lanternhall, :port",
-                   "is not allowed; the file holds only config :lanternhall, :install"},
-                  {"config :logger",
-                   "is not allowed; the file holds only config :lanternhall, :install"}
-                ]}
+      assert tmp_dir |> write_config(body) |> errors() == [
+               {:install, "is missing; the file must set config :lanternhall, :install"},
+               {"config :lanternhall, :port", @not_allowed},
+               {"config :logger", @not_allowed}
+             ]
     end
 
     test "an install block set twice in one config call names :install, then the other keys",
@@ -338,13 +294,10 @@ defmodule Lanternhall.Platform.ConfigTest do
       install = inspect(valid_install())
       body = "config :lanternhall, repo: [], install: #{install}, install: #{install}\n"
 
-      assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
-               {:error,
-                [
-                  {:install, "is set more than once"},
-                  {"config :lanternhall, :repo",
-                   "is not allowed; the file holds only config :lanternhall, :install"}
-                ]}
+      assert tmp_dir |> write_config(body) |> errors() == [
+               {:install, "is set more than once"},
+               {"config :lanternhall, :repo", @not_allowed}
+             ]
     end
 
     test "another key set twice in one config call is named once", %{tmp_dir: tmp_dir} do
@@ -353,19 +306,14 @@ defmodule Lanternhall.Platform.ConfigTest do
       config :lanternhall, repo: 1, repo: 2
       """
 
-      assert tmp_dir |> write_config(body) |> Config.check(@home, @features) ==
-               {:error,
-                [
-                  {"config :lanternhall, :repo",
-                   "is not allowed; the file holds only config :lanternhall, :install"}
-                ]}
+      assert tmp_dir |> write_config(body) |> errors() == [
+               {"config :lanternhall, :repo", @not_allowed}
+             ]
     end
 
     test "an install block that is not a keyword list names :install", %{tmp_dir: tmp_dir} do
       path = write_config(tmp_dir, "config :lanternhall, :install, \"personal\"\n")
-
-      assert Config.check(path, @home, @features) ==
-               {:error, [{:install, "must be a keyword list, got \"personal\""}]}
+      assert errors(path) == [{:install, "must be a keyword list, got \"personal\""}]
     end
   end
 

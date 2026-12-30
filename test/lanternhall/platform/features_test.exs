@@ -28,6 +28,11 @@ defmodule Lanternhall.Platform.FeaturesTest do
     }
   end
 
+  defp registry_problems(features) do
+    assert {:error, errors} = Features.validate(features)
+    Enum.map(errors, fn {"the feature registry", problem} -> problem end)
+  end
+
   defp start_tree(config) do
     start_supervised!(%{
       id: :tree,
@@ -68,151 +73,96 @@ defmodule Lanternhall.Platform.FeaturesTest do
     end
 
     test "refuses callbacks that return the wrong shape, without crashing" do
-      assert Features.validate([Core, Invalid.BadShapes]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   ~s(has Lanternhall.Fixtures.Features.Invalid.BadShapes.id/0 return "fixture_bad_shapes"; it must be an atom other than nil, true or false)},
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.BadShapes.kind/0 return :home; it must be :core, :personal or :work"},
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.BadShapes.depends_on/0 return :fixture_core; it must be a list of feature ids"},
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.BadShapes.config_keys/0 return [fixture_bad: :not_a_function]; it must be a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"}
-                ]}
+      assert registry_problems([Core, Invalid.BadShapes]) == [
+               ~s(has Lanternhall.Fixtures.Features.Invalid.BadShapes.id/0 return "fixture_bad_shapes"; it must be an atom other than nil, true or false),
+               "has Lanternhall.Fixtures.Features.Invalid.BadShapes.kind/0 return :home; it must be :core, :personal or :work",
+               "has Lanternhall.Fixtures.Features.Invalid.BadShapes.depends_on/0 return :fixture_core; it must be a list of feature ids",
+               "has Lanternhall.Fixtures.Features.Invalid.BadShapes.config_keys/0 return [fixture_bad: :not_a_function]; it must be a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"
+             ]
     end
 
     test "refuses nil, true and false as a feature id" do
-      assert Features.validate([Invalid.NilId, Invalid.TrueId, Invalid.FalseId]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.NilId.id/0 return nil; it must be an atom other than nil, true or false"},
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.TrueId.id/0 return true; it must be an atom other than nil, true or false"},
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.FalseId.id/0 return false; it must be an atom other than nil, true or false"}
-                ]}
+      assert registry_problems([Invalid.NilId, Invalid.TrueId, Invalid.FalseId]) == [
+               "has Lanternhall.Fixtures.Features.Invalid.NilId.id/0 return nil; it must be an atom other than nil, true or false",
+               "has Lanternhall.Fixtures.Features.Invalid.TrueId.id/0 return true; it must be an atom other than nil, true or false",
+               "has Lanternhall.Fixtures.Features.Invalid.FalseId.id/0 return false; it must be an atom other than nil, true or false"
+             ]
     end
 
     test "refuses a config key listed without its validator" do
-      assert Features.validate([Invalid.BareConfigKey]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.BareConfigKey.config_keys/0 return [:fixture_bare]; it must be a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"}
-                ]}
+      assert registry_problems([Invalid.BareConfigKey]) == [
+               "has Lanternhall.Fixtures.Features.Invalid.BareConfigKey.config_keys/0 return [:fixture_bare]; it must be a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"
+             ]
     end
 
     test "refuses a config key that one feature lists twice" do
-      assert Features.validate([Invalid.KeyTwice]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has Lanternhall.Fixtures.Features.Invalid.KeyTwice.config_keys/0 return [fixture_twice: &Lanternhall.Fixtures.Features.Invalid.KeyTwice.first/1, fixture_twice: &Lanternhall.Fixtures.Features.Invalid.KeyTwice.second/1]; it must be a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"}
-                ]}
+      assert registry_problems([Invalid.KeyTwice]) == [
+               "has Lanternhall.Fixtures.Features.Invalid.KeyTwice.config_keys/0 return [fixture_twice: &Lanternhall.Fixtures.Features.Invalid.KeyTwice.first/1, fixture_twice: &Lanternhall.Fixtures.Features.Invalid.KeyTwice.second/1]; it must be a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function"
+             ]
     end
 
     test "refuses improper lists from depends_on/0 and config_keys/0" do
-      assert {:error,
-              [{"the feature registry", depends_on}, {"the feature registry", config_keys}]} =
-               Features.validate([Invalid.ImproperLists])
-
+      assert [depends_on, config_keys] = registry_problems([Invalid.ImproperLists])
       assert depends_on =~ "depends_on/0 return [:fixture_core | :tail]; it must be a list"
       assert config_keys =~ "config_keys/0 return [{:fixture_x, &Function.identity/1} | :tail]"
     end
 
     test "refuses a module that does not implement the behaviour" do
-      assert Features.validate([PlatformFeature, String, :no_such_module]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "lists String, which does not implement Lanternhall.Platform.Feature"},
-                  {"the feature registry",
-                   "lists :no_such_module, which does not implement Lanternhall.Platform.Feature"}
-                ]}
+      assert registry_problems([PlatformFeature, String, :no_such_module]) == [
+               "lists String, which does not implement Lanternhall.Platform.Feature",
+               "lists :no_such_module, which does not implement Lanternhall.Platform.Feature"
+             ]
     end
 
     test "refuses a duplicated id, naming both modules" do
-      assert Features.validate([Core, Invalid.DuplicateCore]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "gives id :fixture_core to Lanternhall.Fixtures.Features.Core and Lanternhall.Fixtures.Features.Invalid.DuplicateCore"}
-                ]}
+      assert registry_problems([Core, Invalid.DuplicateCore]) == [
+               "gives id :fixture_core to Lanternhall.Fixtures.Features.Core and Lanternhall.Fixtures.Features.Invalid.DuplicateCore"
+             ]
     end
 
     test "refuses an id given three times in one line, naming every module" do
-      assert Features.validate([Core, Invalid.DuplicateCore, Core]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "gives id :fixture_core to Lanternhall.Fixtures.Features.Core, Lanternhall.Fixtures.Features.Invalid.DuplicateCore and Lanternhall.Fixtures.Features.Core"}
-                ]}
+      assert registry_problems([Core, Invalid.DuplicateCore, Core]) == [
+               "gives id :fixture_core to Lanternhall.Fixtures.Features.Core, Lanternhall.Fixtures.Features.Invalid.DuplicateCore and Lanternhall.Fixtures.Features.Core"
+             ]
     end
 
     test "refuses a dependency on an id no feature has" do
-      assert Features.validate([Core, Invalid.UnknownDependency]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has :fixture_orphan depend on :fixture_missing, which is not a feature"}
-                ]}
+      assert registry_problems([Core, Invalid.UnknownDependency]) == [
+               "has :fixture_orphan depend on :fixture_missing, which is not a feature"
+             ]
     end
 
     test "refuses a dependency on an optional feature of another kind" do
-      assert Features.validate([Core, Personal, Invalid.CoreOnOptional]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has :core feature :fixture_core_on_optional depend on :personal feature :fixture_personal; a feature may depend only on :core features and features of its own kind"}
-                ]}
+      assert registry_problems([Core, Personal, Invalid.CoreOnOptional]) == [
+               "has :core feature :fixture_core_on_optional depend on :personal feature :fixture_personal; a feature may depend only on :core features and features of its own kind"
+             ]
     end
 
     test "refuses a dependency of an optional feature on one of the other kind" do
-      registry = [Core, Integration, Work, Invalid.PersonalOnWork]
-
-      assert Features.validate(registry) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has :personal feature :fixture_personal_on_work depend on :work feature :fixture_work; a feature may depend only on :core features and features of its own kind"}
-                ]}
+      assert registry_problems([Core, Integration, Work, Invalid.PersonalOnWork]) == [
+               "has :personal feature :fixture_personal_on_work depend on :work feature :fixture_work; a feature may depend only on :core features and features of its own kind"
+             ]
     end
 
     test "refuses a dependency cycle, naming the path" do
-      assert Features.validate([
-               PlatformFeature,
-               Core,
-               Invalid.CycleA,
-               Invalid.CycleB,
-               Invalid.CycleC
-             ]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has a dependency cycle: :fixture_cycle_a -> :fixture_cycle_b -> :fixture_cycle_c -> :fixture_cycle_a"}
-                ]}
+      registry = [PlatformFeature, Core, Invalid.CycleA, Invalid.CycleB, Invalid.CycleC]
+
+      assert registry_problems(registry) == [
+               "has a dependency cycle: :fixture_cycle_a -> :fixture_cycle_b -> :fixture_cycle_c -> :fixture_cycle_a"
+             ]
     end
 
     test "refuses a feature that depends on itself, naming it at both ends of the cycle" do
-      assert Features.validate([Core, Invalid.SelfDependency]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has a dependency cycle: :fixture_self_dependency -> :fixture_self_dependency"}
-                ]}
+      assert registry_problems([Core, Invalid.SelfDependency]) == [
+               "has a dependency cycle: :fixture_self_dependency -> :fixture_self_dependency"
+             ]
     end
 
     test "refuses a config key that platform or another feature already owns" do
-      assert Features.validate([Core, Personal, Invalid.KeyClash]) ==
-               {:error,
-                [
-                  {"the feature registry",
-                   "has :fixture_key_clash claim config key :port, which platform owns"},
-                  {"the feature registry",
-                   "has :fixture_key_clash claim config key :fixture_greeting, which :fixture_personal owns"}
-                ]}
+      assert registry_problems([Core, Personal, Invalid.KeyClash]) == [
+               "has :fixture_key_clash claim config key :port, which platform owns",
+               "has :fixture_key_clash claim config key :fixture_greeting, which :fixture_personal owns"
+             ]
     end
   end
 
