@@ -1,4 +1,4 @@
-defmodule LanternhallWeb.EndpointConfigTest do
+defmodule Lanternhall.EnvConfigTest do
   use ExUnit.Case, async: false
 
   @moduletag :tmp_dir
