@@ -126,6 +126,17 @@ defmodule Lanternhall.Platform.FeaturesTest do
              ]
     end
 
+    test "refuses two duplicated ids in registry order" do
+      core =
+        "gives id :fixture_core to Lanternhall.Fixtures.Features.Core and Lanternhall.Fixtures.Features.Core"
+
+      personal =
+        "gives id :fixture_personal to Lanternhall.Fixtures.Features.Personal and Lanternhall.Fixtures.Features.Personal"
+
+      assert registry_problems([Core, Core, Personal, Personal]) == [core, personal]
+      assert registry_problems([Personal, Personal, Core, Core]) == [personal, core]
+    end
+
     test "refuses a dependency on an id no feature has" do
       assert registry_problems([Core, Invalid.UnknownDependency]) == [
                "has :fixture_orphan depend on :fixture_missing, which is not a feature"

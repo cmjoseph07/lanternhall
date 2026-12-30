@@ -260,8 +260,9 @@ defmodule Lanternhall.Platform.Features do
   end
 
   defp duplicate_ids(features) do
-    for {id, [_, _ | _] = modules} <- Enum.group_by(features, & &1.id()) do
-      {last, rest} = List.pop_at(modules, -1)
+    for id <- features |> Enum.map(& &1.id()) |> Enum.uniq(),
+        {last, rest} = features |> Enum.filter(&(&1.id() == id)) |> List.pop_at(-1),
+        rest != [] do
       "gives id #{inspect(id)} to #{Enum.map_join(rest, ", ", &inspect/1)} and #{inspect(last)}"
     end
   end
