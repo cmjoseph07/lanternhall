@@ -1,6 +1,6 @@
 defmodule Lanternhall.Platform.Config do
   @moduledoc """
-  Problems are data until that single raise: `path/1` and `check/3` return
+  Problems are data until `load!/2` raises them: `path/1` and `check/3` return
   `{:error, [{key, reason}]}`, where `key` is the config key, the environment variable
   to set, the file path for problems with the file itself, the `config` call for an entry
   outside the install block (`config :logger`), or "the feature registry" for problems
@@ -26,8 +26,7 @@ defmodule Lanternhall.Platform.Config do
   @type error :: {atom() | String.t(), String.t()}
   @type env :: %{optional(String.t()) => String.t()}
 
-  @required [:kind, :port, :modules, :time_zone]
-  @known @required ++ [:data_dir]
+  @platform_keys [:kind, :port, :modules, :time_zone, :data_dir]
   @persistent_term_key {__MODULE__, :config}
 
   @doc """
@@ -64,7 +63,8 @@ defmodule Lanternhall.Platform.Config do
   @spec check(Path.t(), env(), [module()]) :: {:ok, t()} | {:error, [error()]}
   def check(path, env, features) do
     with :ok <- Features.validate(features),
-         {:ok, install} <- read(path),
+         {:ok, configs} <- read(path),
+         {:ok, install} <- extract_install(configs),
          {:ok, fields} <- validate(install, env, features) do
       {:ok, struct!(__MODULE__, Map.put(fields, :path, path))}
     end
@@ -95,7 +95,7 @@ defmodule Lanternhall.Platform.Config do
 
   @doc "The keys platform owns; features may not claim them."
   @spec platform_keys() :: [atom()]
-  def platform_keys, do: @known
+  def platform_keys, do: @platform_keys
 
   @doc """
   Takes the config that `config/runtime.exs` validated out of the app env and stores it
@@ -141,34 +141,16 @@ defmodule Lanternhall.Platform.Config do
         {:error, [{path, "is not a regular file"}]}
 
       true ->
-        path |> read_file() |> extract_install()
+        read_file(path)
     end
   end
 
   # The compiler reports an undefined variable or function as a diagnostic, then raises
   # an error that says only "cannot compile file (errors have been logged)". Capturing the
   # diagnostics keeps its multi-line report off stderr and gives each error a line here.
-  #
-  # The file is code, so it can also throw or exit. Both are caught: an exit left alone
-  # would end the caller, and Mix takes `exit({:shutdown, 0})` as success.
   defp read_file(path) do
     file = Path.expand(path)
-
-    {result, diagnostics} =
-      Code.with_diagnostics(fn ->
-        try do
-          {:ok, Config.Reader.read!(path)}
-        rescue
-          error -> {:error, describe(error, __STACKTRACE__, file)}
-        catch
-          :throw, value ->
-            {:error, at_frame("it threw #{inspect(value)}", __STACKTRACE__, file)}
-
-          :exit, reason ->
-            {:error, at_frame("it exited with #{inspect(reason)}", __STACKTRACE__, file)}
-        end
-      end)
-
+    {result, diagnostics} = Code.with_diagnostics(fn -> evaluate(path, file) end)
     {compile_errors, warnings} = Enum.split_with(diagnostics, &(&1.severity == :error))
     Enum.each(warnings, &Code.print_diagnostic/1)
 
@@ -185,6 +167,17 @@ defmodule Lanternhall.Platform.Config do
            {path, "could not be read: " <> at_line(one_line(message), line(position))}
          end}
     end
+  end
+
+  # The file is code, so it can also throw or exit. Both are caught: an exit left alone
+  # would end the caller, and Mix takes `exit({:shutdown, 0})` as success.
+  defp evaluate(path, file) do
+    {:ok, Config.Reader.read!(path)}
+  rescue
+    error -> {:error, describe(error, __STACKTRACE__, file)}
+  catch
+    :throw, value -> {:error, at_frame("it threw #{inspect(value)}", __STACKTRACE__, file)}
+    :exit, reason -> {:error, at_frame("it exited with #{inspect(reason)}", __STACKTRACE__, file)}
   end
 
   defp describe(%MismatchedDelimiterError{file: file} = error, _stacktrace, file),
@@ -222,9 +215,7 @@ defmodule Lanternhall.Platform.Config do
     |> Enum.join(" ")
   end
 
-  defp extract_install({:error, _} = error), do: error
-
-  defp extract_install({:ok, configs}) do
+  defp extract_install(configs) do
     others =
       for {app, entries} <- configs,
           call <- other_calls(app, entries),
@@ -266,11 +257,13 @@ defmodule Lanternhall.Platform.Config do
   end
 
   defp validate_keys(install, env, features) do
-    platform = Enum.map(@known, &{&1, validate_key(&1, Keyword.get_values(install, &1), env)})
+    platform =
+      Enum.map(@platform_keys, &{&1, validate_key(&1, Keyword.get_values(install, &1), env)})
+
     fields = for {key, {:ok, value}} <- platform, into: %{}, do: {key, value}
 
     {feature_fields, feature_errors} =
-      feature_fields(fields, features, Keyword.drop(install, @known))
+      feature_fields(fields, features, Keyword.drop(install, @platform_keys))
 
     case errors(platform) ++ feature_errors do
       [] -> {:ok, Map.merge(fields, feature_fields)}

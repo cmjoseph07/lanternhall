@@ -269,6 +269,24 @@ defmodule Lanternhall.Platform.ConfigTest do
                {:error, [{path, ~s(could not be read: line 1: undefined variable "personal")}]}
     end
 
+    test "each compile error in the file gets its own line", %{tmp_dir: tmp_dir} do
+      body = """
+      defmodule Lanternhall.Platform.ConfigTest.Broken do
+        def one, do: first
+        def two, do: second
+      end
+      """
+
+      path = write_config(tmp_dir, body)
+
+      assert Config.check(path, @home, @features) ==
+               {:error,
+                [
+                  {path, ~s(could not be read: line 4: undefined variable "first")},
+                  {path, ~s(could not be read: line 5: undefined variable "second")}
+                ]}
+    end
+
     test "a file without the install block names :install", %{tmp_dir: tmp_dir} do
       path = write_config(tmp_dir, "")
 
@@ -374,6 +392,11 @@ defmodule Lanternhall.Platform.ConfigTest do
                {:modules, "is required"},
                {:time_zone, "is required"}
              ]
+    end
+
+    test "data_dir is checked after the required keys", %{tmp_dir: tmp_dir} do
+      errors = errors_for(tmp_dir, data_dir: "relative")
+      assert Keyword.keys(errors) == [:kind, :port, :modules, :time_zone, :data_dir]
     end
 
     test "kind must be :personal or :work", %{tmp_dir: tmp_dir} do
