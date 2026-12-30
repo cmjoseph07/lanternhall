@@ -234,7 +234,7 @@ defmodule Lanternhall.Platform.ConfigTest do
     # The compiler gives a position as a line or as {line, column}; code parsed with
     # columns is the way to get the second form from a config file.
     test "a compile error reported with a column still names its line", %{tmp_dir: tmp_dir} do
-      body = ~s|Code.eval_quoted(Code.string_to_quoted!("personal", columns: true))\n|
+      body = ~s|Code.eval_quoted(Code.string_to_quoted!("1 + personal", columns: true))\n|
       assert read_error(tmp_dir, body) == ~s(line 1: undefined variable "personal")
     end
 
