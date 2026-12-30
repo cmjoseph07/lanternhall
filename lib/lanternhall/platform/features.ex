@@ -198,10 +198,9 @@ defmodule Lanternhall.Platform.Features do
   defp list_of?(value, valid?),
     do: is_list(value) and not List.improper?(value) and Enum.all?(value, valid?)
 
-  # Each `@behaviour` line is stored as its own `behaviour: [module]` attribute.
   defp feature?(module) do
     is_atom(module) and Code.ensure_loaded?(module) and
-      Feature in List.flatten(Keyword.get_values(module.module_info(:attributes), :behaviour))
+      {:behaviour, [Feature]} in module.module_info(:attributes)
   end
 
   defp implements?(feature, function, arity) do

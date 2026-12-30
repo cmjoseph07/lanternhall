@@ -24,7 +24,7 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheck do
 
   @impl Plug
   def call(conn, name_and_equals) do
-    if session_cookies(conn, name_and_equals) > 1 do
+    if session_cookie_count(conn, name_and_equals) > 1 do
       endpoint = Phoenix.Controller.endpoint_module(conn)
 
       Logger.warning(
@@ -48,7 +48,7 @@ defmodule LanternhallWeb.Plugs.SessionCookieCheck do
   # Counts as `Plug.Conn.Cookies.decode/1` reads them: pairs split on `;`, the name
   # running up to the first `=`. Plug skips only spaces and tabs before a name; trimming
   # all leading whitespace here can count a pair Plug would drop, never miss one it reads.
-  defp session_cookies(conn, name_and_equals) do
+  defp session_cookie_count(conn, name_and_equals) do
     conn
     |> get_req_header("cookie")
     |> Enum.flat_map(&String.split(&1, ";"))
