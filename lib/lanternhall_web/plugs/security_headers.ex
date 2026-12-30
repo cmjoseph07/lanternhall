@@ -31,7 +31,7 @@ defmodule LanternhallWeb.Plugs.SecurityHeaders do
     do: put_csp(conn, "frame-ancestors 'self'")
 
   defp put_csp(%{path_info: ["dev" | _]} = conn, _nonce, true),
-    do: put_csp(conn, "frame-ancestors 'none'")
+    do: register_before_send(conn, &put_csp(&1, "frame-ancestors 'none'"))
 
   defp put_csp(conn, nonce, true) do
     conn

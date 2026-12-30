@@ -1,6 +1,7 @@
 defmodule LanternhallWeb.Plugs.SecurityHeadersTest do
   use LanternhallWeb.ConnCase
 
+  alias Lanternhall.Fixtures.DebuggerPage
   alias LanternhallWeb.Plugs.SecurityHeaders
   alias LanternhallWeb.RawHTTP
 
@@ -149,6 +150,16 @@ defmodule LanternhallWeb.Plugs.SecurityHeadersTest do
 
         assert get_resp_header(conn, "content-security-policy") == ["frame-ancestors 'none'"]
         assert_other_headers(conn)
+      end
+    end
+
+    for path <- ["/", "/dev/dashboard/home"] do
+      test "the debugger's own page at #{path} keeps frame-ancestors 'none'" do
+        conn = :get |> build_conn(unquote(path)) |> put_req_header("accept", "text/html")
+
+        {500, headers, _page} = assert_error_sent(500, fn -> DebuggerPage.call(conn, []) end)
+
+        assert {"content-security-policy", "frame-ancestors 'none'"} in headers
       end
     end
   end
