@@ -25,6 +25,11 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
 
   defp toggle(palette), do: render_hook(palette, "toggle")
 
+  defp open_palette(%{palette: palette}) do
+    toggle(palette)
+    :ok
+  end
+
   defp type(palette, query),
     do: palette |> form("#palette-form", %{query: query}) |> render_change()
 
@@ -112,10 +117,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
   end
 
   describe "the dialog" do
-    setup %{palette: palette} do
-      toggle(palette)
-      :ok
-    end
+    setup :open_palette
 
     test "is a named modal dialog", %{palette: palette} do
       assert has_element?(
@@ -163,10 +165,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
   end
 
   describe "typing" do
-    setup %{palette: palette} do
-      toggle(palette)
-      :ok
-    end
+    setup :open_palette
 
     test "lists the matches, best first, and makes the first one active", %{palette: palette} do
       type(palette, "s")
@@ -353,10 +352,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
   end
 
   describe "the arrows" do
-    setup %{palette: palette} do
-      toggle(palette)
-      :ok
-    end
+    setup :open_palette
 
     test "move the active entry down and up", %{palette: palette} do
       render_hook(palette, "next")
@@ -396,10 +392,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
   end
 
   describe "Enter" do
-    setup %{palette: palette} do
-      toggle(palette)
-      :ok
-    end
+    setup :open_palette
 
     test "on a page entry closes the palette and opens the page",
          %{view: view, palette: palette} do
@@ -434,10 +427,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
   end
 
   describe "a click" do
-    setup %{palette: palette} do
-      toggle(palette)
-      :ok
-    end
+    setup :open_palette
 
     test "on an entry runs that entry", %{view: view, palette: palette} do
       palette |> element(option(2)) |> render_click()

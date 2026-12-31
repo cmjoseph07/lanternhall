@@ -165,24 +165,11 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
     conn
     |> visit(~p"/")
     |> assert_has("[data-phx-main].phx-connected")
-    |> open_palette()
-    |> assert_contrast("the palette", @dark, ~w(focus icon text), "#palette-dialog")
-    |> Playwright.type("#palette-input", "no such entry")
-    |> assert_has("#palette-empty", text: "No matches")
-    |> assert_contrast("the palette with no match", @dark, ~w(focus icon text), "#palette-dialog")
+    |> assert_palette_contrast(@dark)
     |> Playwright.press("#palette-input", "ControlOrMeta+k")
     |> refute_has("#palette-dialog")
     |> choose_theme("light")
-    |> open_palette()
-    |> assert_contrast("the palette", @light, ~w(focus icon text), "#palette-dialog")
-    |> Playwright.type("#palette-input", "no such entry")
-    |> assert_has("#palette-empty", text: "No matches")
-    |> assert_contrast(
-      "the palette with no match",
-      @light,
-      ~w(focus icon text),
-      "#palette-dialog"
-    )
+    |> assert_palette_contrast(@light)
   end
 
   @not_found "Failed to load resource: the server responded with a status of 404 (Not Found)"
@@ -206,6 +193,15 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
       |> assert_has("[data-phx-main].phx-connected")
       |> assert_contrast(page, theme, ~w(focus icon text))
     end)
+  end
+
+  defp assert_palette_contrast(conn, theme) do
+    conn
+    |> open_palette()
+    |> assert_contrast("the palette", theme, ~w(focus icon text), "#palette-dialog")
+    |> Playwright.type("#palette-input", "no such entry")
+    |> assert_has("#palette-empty", text: "No matches")
+    |> assert_contrast("the palette with no match", theme, ~w(focus icon text), "#palette-dialog")
   end
 
   defp assert_error_page_contrast(conn, theme) do

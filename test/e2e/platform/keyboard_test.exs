@@ -55,20 +55,13 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
 
   defp press(conn, key), do: Playwright.press(conn, "body", key)
 
+  defp focus(conn, id),
+    do: Playwright.evaluate(conn, ~s|document.getElementById("#{id}").focus()|)
+
   defp blur(conn), do: Playwright.evaluate(conn, "document.activeElement.blur()")
 
   defp assert_last_key(conn, expected) do
     Playwright.evaluate(conn, @last_key, &assert(&1 == expected))
-  end
-
-  defp followed(key, times) do
-    %{
-      "first_document" => true,
-      "followed" => times,
-      "key" => key,
-      "held" => [],
-      "taken" => true
-    }
   end
 
   defp left_alone(key, held \\ []) do
@@ -82,6 +75,8 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
   end
 
   defp taken(key, held \\ []), do: %{left_alone(key, held) | "taken" => true}
+
+  defp followed(key, times), do: %{taken(key) | "followed" => times}
 
   defp report_platform(conn, platform) do
     add_init_script(conn, """
@@ -161,7 +156,7 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
     test "works while a link or a button has the focus", %{conn: conn} do
       conn
       |> open(~p"/fixtures/core/fields")
-      |> Playwright.evaluate(~s|document.getElementById("fixture-layer-toggle").focus()|)
+      |> focus("fixture-layer-toggle")
       |> press("1")
       |> assert_path(~p"/")
       |> assert_has("#app-version")
@@ -237,9 +232,7 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
     test "is left alone while a layer is open, and follows the nav once it is closed",
          %{conn: conn} do
       conn
-      |> open(~p"/fixtures/core/fields")
-      |> Playwright.click("#fixture-layer-toggle")
-      |> assert_has("#fixture-layer")
+      |> open_fixture_layer()
       |> press("1")
       |> assert_last_key(left_alone("1"))
       |> Playwright.click("#fixture-layer-toggle")
@@ -292,7 +285,7 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
          %{conn: conn} do
       conn
       |> open(~p"/fixtures/core/fields")
-      |> Playwright.evaluate(~s|document.getElementById("fixture-layer-toggle").focus()|)
+      |> focus("fixture-layer-toggle")
       |> open_palette()
       |> press("ControlOrMeta+k")
       |> refute_has("#palette-dialog")
@@ -437,7 +430,7 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
          %{conn: conn} do
       conn
       |> open(~p"/fixtures/core/fields")
-      |> Playwright.evaluate(~s|document.getElementById("fixture-layer-toggle").focus()|)
+      |> focus("fixture-layer-toggle")
       |> open_palette()
       |> click_at("#palette-dialog", 8, 8)
       |> refute_has("#palette-dialog")
