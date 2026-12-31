@@ -4,6 +4,7 @@ defmodule LanternhallWeb.SecurityTest do
   @moduletag :capture_log
 
   alias LanternhallWeb.RawHTTP
+  alias Phoenix.LiveView.Static
 
   @port LanternhallWeb.Endpoint.struct_url().port
 
@@ -123,6 +124,49 @@ defmodule LanternhallWeb.SecurityTest do
       response = post_plain([{"cookie", ctx.cookie}], body, "multipart/form-data; boundary=b")
 
       assert response.status == 403
+    end
+  end
+
+  describe "the reload status cookie on a LiveView page" do
+    defp page_with_reload_status(token) do
+      RawHTTP.request("GET /fixtures/core HTTP/1.1", [
+        {"host", "localhost:#{@port}"},
+        {"accept", "text/html"},
+        {"cookie", "__phoenix_reload_status__=#{token}"}
+      ])
+    end
+
+    defp signed_reload_status(seconds_ago) do
+      Static.sign_token(
+        LanternhallWeb.Endpoint,
+        %{status: 404, view: "LanternhallWeb.SomeLive", exception: nil, stack: []},
+        signed_at: System.os_time(:second) - seconds_ago
+      )
+    end
+
+    test "is ignored when it is another token that LiveView signed, as the session token of a page" do
+      token = Static.sign_token(LanternhallWeb.Endpoint, %{id: "phx-fixture", session: %{}})
+
+      assert page_with_reload_status(token).status == 200
+    end
+
+    test "is ignored and expired when LiveView did not sign it, as one set from another localhost port" do
+      response = page_with_reload_status("x")
+
+      assert response.status == 200
+
+      assert Enum.any?(
+               response.headers["set-cookie"],
+               &(&1 =~ ~r/^__phoenix_reload_status__=;.*max-age=0/)
+             )
+    end
+
+    test "is ignored once it is older than the 60 seconds that LiveView's client keeps it" do
+      assert page_with_reload_status(signed_reload_status(61)).status == 200
+    end
+
+    test "gives the page its status while it is younger than those 60 seconds" do
+      assert page_with_reload_status(signed_reload_status(55)).status == 404
     end
   end
 end

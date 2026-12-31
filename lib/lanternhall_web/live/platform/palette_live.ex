@@ -104,6 +104,10 @@ defmodule LanternhallWeb.Platform.PaletteLive do
             this.js().push(this.el, "toggle")
           }
           window.addEventListener("keydown", this.toggleOnChord)
+          this.closeOnNavigate = () => {
+            if (this.dialog()) this.js().push(this.el, "close")
+          }
+          window.addEventListener("phx:navigate", this.closeOnNavigate)
           this.el.addEventListener("keydown", (event) => {
             const move = { ArrowDown: "next", ArrowUp: "previous" }[event.key]
             if (!move || event.isComposing) return
@@ -122,13 +126,15 @@ defmodule LanternhallWeb.Platform.PaletteLive do
         updated() {
           if (this.dialog()) {
             this.el.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest" })
-          } else if (this.opener) {
-            this.opener.focus()
+          } else {
+            clearTimeout(this.typingPause)
+            this.opener?.focus()
             this.opener = null
           }
         },
         destroyed() {
           window.removeEventListener("keydown", this.toggleOnChord)
+          window.removeEventListener("phx:navigate", this.closeOnNavigate)
         },
         dialog() {
           return this.el.querySelector("[role=dialog]")

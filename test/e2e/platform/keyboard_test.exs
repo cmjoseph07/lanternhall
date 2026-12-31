@@ -23,9 +23,27 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
   }))(window.__keys)
   """
 
+  @record_sent_events """
+  window.__sent = [];
+  WebSocket.prototype.send = new Proxy(WebSocket.prototype.send, {
+    apply(send, socket, [frame]) {
+      window.__sent.push(frame);
+      return Reflect.apply(send, socket, [frame]);
+    }
+  });
+  """
+
   setup %{conn: conn} do
     add_init_script(conn, @record_keys)
     :ok
+  end
+
+  defp assert_sent(conn, event, times) do
+    Playwright.evaluate(
+      conn,
+      ~s|window.__sent.filter((frame) => frame.includes('"event":"#{event}"')).length|,
+      &assert(&1 == times)
+    )
   end
 
   defp open(conn, path) do
@@ -250,14 +268,22 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       end
     end
 
-    for keys <- ["Meta+Shift+k", "Meta+Alt+k", "Meta+Control+k"] do
-      test "pressed as #{keys} is left alone", %{conn: conn} do
+    for {platform, chord, held} <- [
+          {"MacIntel", "Meta+k", "Meta+Shift+k"},
+          {"MacIntel", "Meta+k", "Meta+Alt+k"},
+          {"MacIntel", "Meta+k", "Meta+Control+k"},
+          {"Linux x86_64", "Control+k", "Control+Shift+k"},
+          {"Linux x86_64", "Control+k", "Control+Alt+k"},
+          {"Linux x86_64", "Control+k", "Control+Meta+k"}
+        ] do
+      test "pressed as #{held} is left alone where the browser reports the platform #{platform}",
+           %{conn: conn} do
         conn
-        |> report_platform("MacIntel")
+        |> report_platform(unquote(platform))
         |> open(~p"/")
-        |> press(unquote(keys))
+        |> press(unquote(held))
         |> Playwright.evaluate("window.__keys.last.defaultPrevented", &refute/1)
-        |> press("Meta+k")
+        |> press(unquote(chord))
         |> assert_has("#palette-input:focus")
       end
     end
@@ -300,6 +326,8 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       |> assert_has("#palette-input:focus")
       |> dispatch_keydown(%{key: "k", metaKey: true, repeat: true})
       |> assert_last_key(taken("k", ["metaKey"]))
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-1[aria-selected=true]")
       |> press("Meta+k")
       |> refute_has("#palette-dialog")
     end
@@ -327,14 +355,21 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       )
     end
 
-    test "leaves an arrow pressed with Shift to the field", %{conn: conn} do
-      conn
-      |> open(~p"/")
-      |> open_palette()
-      |> press("Shift+ArrowDown")
-      |> assert_last_key(left_alone("ArrowDown", ["shiftKey"]))
-      |> press("ArrowDown")
-      |> assert_has("#palette-option-1[aria-selected=true]")
+    for {keys, held} <- [
+          {"Shift+ArrowDown", "shiftKey"},
+          {"Control+ArrowDown", "ctrlKey"},
+          {"Alt+ArrowDown", "altKey"},
+          {"Meta+ArrowDown", "metaKey"}
+        ] do
+      test "leaves an arrow pressed as #{keys} to the field", %{conn: conn} do
+        conn
+        |> open(~p"/")
+        |> open_palette()
+        |> press(unquote(keys))
+        |> assert_last_key(left_alone("ArrowDown", [unquote(held)]))
+        |> press("ArrowDown")
+        |> assert_has("#palette-option-1[aria-selected=true]")
+      end
     end
 
     test "leaves an arrow pressed during a text composition to the field", %{conn: conn} do
@@ -419,6 +454,57 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       |> assert_has("#palette-input:focus")
     end
 
+    test "places the caret where its field is clicked", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> type_into_focus("settings")
+      |> field_value("palette-input", "settings")
+      |> click_at("#palette-input", 40, 16)
+      |> Playwright.evaluate(
+        ~s|document.getElementById("palette-input").selectionStart|,
+        &assert(&1 < 8)
+      )
+    end
+
+    test "keeps the focus in its field on Tab and on Shift+Tab", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> press("Tab")
+      |> assert_has("#palette-input:focus")
+      |> press("Shift+Tab")
+      |> assert_has("#palette-input:focus")
+    end
+
+    test "leaves a flash above its backdrop", %{conn: conn} do
+      conn
+      |> open(~p"/fixtures/core?flashes")
+      |> assert_has("#flash-info")
+      |> open_palette()
+      |> Playwright.evaluate(
+        """
+        (() => {
+          const flash = document.getElementById("flash-info");
+          const { left, top, right, bottom } = flash.getBoundingClientRect();
+          return flash.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+        })()
+        """,
+        &assert/1
+      )
+    end
+
+    test "closes when a live navigation changes the page under it", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> Playwright.evaluate(~s|void window.liveSocket.js().navigate("/settings")|)
+      |> assert_path(~p"/settings")
+      |> assert_has("#install")
+      |> refute_has("#palette-dialog")
+      |> open_palette()
+    end
+
     test "is one element for the whole visit, whatever page is open", %{conn: conn} do
       conn
       |> open(~p"/")
@@ -451,6 +537,25 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       |> refute_has("#palette-dialog")
     end
 
+    test "lists no dynamic entry of the last visit after an entry opened a page",
+         %{conn: conn} do
+      conn
+      |> install_clock()
+      |> open(~p"/")
+      |> open_palette()
+      |> pause_clock()
+      |> type_into_focus("la")
+      |> advance_clock(50)
+      |> assert_has("#palette-option-0[aria-selected=true]", text: "Lab")
+      |> press("Enter")
+      |> assert_path(~p"/fixtures/core/fields")
+      |> assert_has("#fixture-input")
+      |> open_palette()
+      |> type_into_focus("la")
+      |> refute_has("#palette-option-1")
+      |> assert_has("#palette-option-0", text: "Landing")
+    end
+
     test "filters the static entries at each key, and asks the features once, 50 ms after the last key",
          %{conn: conn} do
       SearchWatch.start()
@@ -461,6 +566,7 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       |> open_palette()
       |> pause_clock()
       |> type_into_focus("la")
+      |> refute_has("#palette-option-1")
       |> assert_has("#palette-option-0", text: "Landing")
       |> advance_clock(49)
       |> type_into_focus("b")
@@ -482,6 +588,27 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       |> advance_clock(50)
 
       refute_receive {:asked, _feature, _query}, 100
+    end
+
+    test "sends the features' search 50 ms after a key, and not for a key before the palette closed",
+         %{conn: conn} do
+      conn
+      |> add_init_script(@record_sent_events)
+      |> install_clock()
+      |> open(~p"/")
+      |> open_palette()
+      |> pause_clock()
+      |> type_into_focus("l")
+      |> refute_has("#palette-option-3")
+      |> advance_clock(49)
+      |> assert_sent("search_dynamic", 0)
+      |> advance_clock(1)
+      |> assert_sent("search_dynamic", 1)
+      |> type_into_focus("a")
+      |> press("Escape")
+      |> refute_has("#palette-dialog")
+      |> advance_clock(50)
+      |> assert_sent("search_dynamic", 1)
     end
   end
 
@@ -591,6 +718,26 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       |> assert_path(~p"/")
       |> assert_has("#app-version")
       |> assert_last_key(followed("0", 1))
+    end
+
+    test "closes the open palette, and the shortcut opens it again on the page it returned to",
+         %{conn: conn} do
+      conn
+      |> add_init_script(@record_sent_events)
+      |> open(~p"/")
+      |> press("0")
+      |> assert_path(~p"/settings")
+      |> assert_has("#install")
+      |> assert_sent("close", 0)
+      |> open_palette()
+      |> Playwright.evaluate("history.back()")
+      |> assert_path(~p"/")
+      |> assert_has("#app-version")
+      |> refute_has("#palette-dialog")
+      |> assert_sent("close", 1)
+      |> open_palette()
+      |> type_into_focus("2")
+      |> field_value("palette-input", "2")
     end
 
     for {keys, key, held} <- [

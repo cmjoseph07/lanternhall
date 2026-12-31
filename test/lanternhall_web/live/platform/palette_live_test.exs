@@ -330,6 +330,26 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
 
       assert_listed(palette, ["Landing"])
     end
+
+    test "lists no dynamic entry of the last visit after the close event",
+         %{palette: palette} do
+      render_hook(palette, "close")
+      toggle(palette)
+      type(palette, "la")
+
+      assert_listed(palette, ["Landing"])
+    end
+
+    test "lists no dynamic entry of the last visit after Enter ran an event entry",
+         %{palette: palette} do
+      type(palette, "light")
+      enter(palette)
+      assert_push_event(palette, "platform:theme-light", %{})
+      toggle(palette)
+      type(palette, "la")
+
+      assert_listed(palette, ["Landing"])
+    end
   end
 
   describe "the arrows" do

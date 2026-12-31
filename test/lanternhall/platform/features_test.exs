@@ -13,6 +13,7 @@ defmodule Lanternhall.Platform.FeaturesTest do
 
   alias Lanternhall.Platform.{Config, Features, PlatformFeature}
   alias Lanternhall.Platform.Palette.Entry
+  alias Phoenix.LiveView
 
   @registry [PlatformFeature, Core, Personal, Work, Integration]
 
@@ -41,6 +42,13 @@ defmodule Lanternhall.Platform.FeaturesTest do
   defp registry_problems(features) do
     assert {:error, errors} = Features.validate(features)
     Enum.map(errors, fn {"the feature registry", problem} -> problem end)
+  end
+
+  defp push_navigate_takes?(path) do
+    LiveView.push_navigate(%LiveView.Socket{}, to: path)
+    true
+  rescue
+    ArgumentError -> false
   end
 
   defp start_tree(config) do
@@ -133,6 +141,13 @@ defmodule Lanternhall.Platform.FeaturesTest do
           {"with a label that is no string", [%{@nav_page | label: :fixture}]},
           {"with a path that does not start with a slash", [%{@nav_page | path: "fixture"}]},
           {"with a path that is no string", [%{@nav_page | path: nil}]},
+          {"with a path that starts with two slashes", [%{@nav_page | path: "//fixture"}]},
+          {"with a path that holds a backslash", [%{@nav_page | path: "/\\fixture"}]},
+          {"with a path that holds a tab after a slash", [%{@nav_page | path: "/\t/fixture"}]},
+          {"with a path that holds an encoded tab after a slash",
+           [%{@nav_page | path: "/%09/fixture"}]},
+          {"with a path that holds a line feed", [%{@nav_page | path: "/fix\nture"}]},
+          {"with a path that holds a carriage return", [%{@nav_page | path: "/fix\rture"}]},
           {"with position 0", [%{@nav_page | position: 0}]},
           {"with a position that is no integer", [%{@nav_page | position: 1.5}]},
           {"with an icon outside heroicons", [%{@nav_page | icon: "home"}]},
@@ -146,8 +161,26 @@ defmodule Lanternhall.Platform.FeaturesTest do
                  "has Lanternhall.Fixtures.Features.Invalid.NavPagesFromProcess.nav_pages/0 return " <>
                    inspect(pages) <>
                    "; it must be a list of maps with exactly the keys label, path, position and icon: " <>
-                   ~s(a non-empty string, a string that starts with "/", a positive integer and a string that starts with "hero-")
+                   ~s(a non-empty string, a path of this app \(one "/" at its start, no backslash, no tab or %09 after a "/", no line break\), a positive integer and a string that starts with "hero-")
                ]
+      end
+    end
+
+    test "takes exactly the nav and palette paths that LiveView's push_navigate takes" do
+      pieces = ["/", "\\", "\t", "%09", "\n", "\r", "fixture", "?q=1", " "]
+
+      for first <- pieces, second <- pieces, third <- pieces, path = first <> second <> third do
+        taken? = push_navigate_takes?(path)
+        Process.put(Invalid.NavPagesFromProcess, [%{@nav_page | path: path}])
+
+        Process.put(Invalid.PaletteEntriesFromProcess, [
+          %{@palette_entry | action: {:navigate, path}}
+        ])
+
+        assert {path, Features.validate([Invalid.NavPagesFromProcess]) == :ok} == {path, taken?}
+
+        assert {path, Features.validate([Invalid.PaletteEntriesFromProcess]) == :ok} ==
+                 {path, taken?}
       end
     end
 
@@ -177,6 +210,18 @@ defmodule Lanternhall.Platform.FeaturesTest do
           {"with a path that does not start with a slash",
            [%{@palette_entry | action: {:navigate, "fixture"}}]},
           {"with a path that is no string", [%{@palette_entry | action: {:navigate, nil}}]},
+          {"with a path that starts with two slashes",
+           [%{@palette_entry | action: {:navigate, "//fixture"}}]},
+          {"with a path that holds a backslash",
+           [%{@palette_entry | action: {:navigate, "/\\fixture"}}]},
+          {"with a path that holds a tab after a slash",
+           [%{@palette_entry | action: {:navigate, "/\t/fixture"}}]},
+          {"with a path that holds an encoded tab after a slash",
+           [%{@palette_entry | action: {:navigate, "/%09/fixture"}}]},
+          {"with a path that holds a line feed",
+           [%{@palette_entry | action: {:navigate, "/fix\nture"}}]},
+          {"with a path that holds a carriage return",
+           [%{@palette_entry | action: {:navigate, "/fix\rture"}}]},
           {"with an event of a feature id that is no atom",
            [%{@palette_entry | action: {:event, "fixture", "greet"}}]},
           {"with an event without a name", [%{@palette_entry | action: {:event, :fixture, ""}}]},
@@ -194,7 +239,7 @@ defmodule Lanternhall.Platform.FeaturesTest do
                    inspect(entries) <>
                    "; it must be a list of %Lanternhall.Platform.Palette.Entry{} structs, each id listed once: " <>
                    "id, label and group non-empty strings, keywords a list of strings, and action " <>
-                   ~s({:navigate, path} with a path that starts with "/" or {:event, feature id, name} with a non-empty string name)
+                   ~s({:navigate, path} with a path of this app \(one "/" at its start, no backslash, no tab or %09 after a "/", no line break\) or {:event, feature id, name} with a non-empty string name)
                ]
       end
     end

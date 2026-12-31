@@ -184,6 +184,9 @@ defmodule Lanternhall.Platform.Features do
         do: "lists #{inspect(module)}, which does not implement #{inspect(Feature)}"
   end
 
+  @local_path ~s|a path of this app (one "/" at its start, no backslash, no tab or %09 after a "/", no line break)|
+  @unsafe_in_local_path ["\\", "/%09", "/\t", "\n", "\r"]
+
   @shapes [
     id: "an atom other than nil, true or false",
     kind: ":core, :personal or :work",
@@ -192,11 +195,12 @@ defmodule Lanternhall.Platform.Features do
       "a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function",
     nav_pages:
       "a list of maps with exactly the keys label, path, position and icon: a non-empty string, " <>
-        ~s(a string that starts with "/", a positive integer and a string that starts with "hero-"),
+        ~s(#{@local_path}, a positive integer and a string that starts with "hero-"),
     palette_entries:
       "a list of %Lanternhall.Platform.Palette.Entry{} structs, each id listed once: " <>
         "id, label and group non-empty strings, keywords a list of strings, and action " <>
-        ~s({:navigate, path} with a path that starts with "/" or {:event, feature id, name} with a non-empty string name)
+        "{:navigate, path} with #{@local_path} or " <>
+        "{:event, feature id, name} with a non-empty string name"
   ]
 
   @optional_shapes [:nav_pages, :palette_entries]
@@ -234,9 +238,9 @@ defmodule Lanternhall.Platform.Features do
   defp config_key?({key, validator}), do: is_atom(key) and is_function(validator, 1)
   defp config_key?(_entry), do: false
 
-  defp nav_page?(%{label: label, path: "/" <> _, position: position, icon: "hero-" <> _} = page) do
-    map_size(page) == 4 and is_binary(label) and label != "" and is_integer(position) and
-      position > 0
+  defp nav_page?(%{label: label, path: path, position: position, icon: "hero-" <> _} = page) do
+    map_size(page) == 4 and non_empty_string?(label) and local_path?(path) and
+      is_integer(position) and position > 0
   end
 
   defp nav_page?(_page), do: false
@@ -248,9 +252,13 @@ defmodule Lanternhall.Platform.Features do
 
   defp palette_entry?(_entry), do: false
 
-  defp palette_action?({:navigate, "/" <> _}), do: true
+  defp palette_action?({:navigate, path}), do: local_path?(path)
   defp palette_action?({:event, feature, name}), do: is_atom(feature) and non_empty_string?(name)
   defp palette_action?(_action), do: false
+
+  defp local_path?("//" <> _), do: false
+  defp local_path?("/" <> _ = path), do: not String.contains?(path, @unsafe_in_local_path)
+  defp local_path?(_path), do: false
 
   defp non_empty_string?(value), do: is_binary(value) and value != ""
 

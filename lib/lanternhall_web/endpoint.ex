@@ -86,18 +86,35 @@ defmodule LanternhallWeb.Endpoint do
   plug Plug.MethodOverride
   plug Plug.Head
   plug Plug.Session, @session_options
-  plug :expire_reload_status
+  plug :vet_reload_status
   plug LanternhallWeb.Router
 
   @reload_status_cookie "__phoenix_reload_status__"
+  @reload_status_max_age 60
 
-  defp expire_reload_status(conn, _opts) do
+  defp vet_reload_status(conn, _opts) do
     conn = Plug.Conn.fetch_cookies(conn)
 
-    if is_map_key(conn.req_cookies, @reload_status_cookie) do
-      Plug.Conn.delete_resp_cookie(conn, @reload_status_cookie)
-    else
-      conn
+    case conn.req_cookies do
+      %{@reload_status_cookie => token} ->
+        conn = Plug.Conn.delete_resp_cookie(conn, @reload_status_cookie)
+
+        if fresh_reload_status?(token), do: conn, else: without_reload_status(conn)
+
+      _no_reload_status ->
+        conn
     end
   end
+
+  defp fresh_reload_status?(token) do
+    salt = config(:live_view)[:signing_salt]
+
+    case Phoenix.Token.verify(__MODULE__, salt, token, max_age: @reload_status_max_age) do
+      {:ok, {_version, %{status: _status}}} -> true
+      _other -> false
+    end
+  end
+
+  defp without_reload_status(conn),
+    do: %{conn | req_cookies: Map.delete(conn.req_cookies, @reload_status_cookie)}
 end

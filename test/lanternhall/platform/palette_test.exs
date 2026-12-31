@@ -77,8 +77,7 @@ defmodule Lanternhall.Platform.PaletteTest do
 
   describe "search/3 ranking" do
     test "puts a label that starts with the query first, then one with a word that starts with it, then any other match" do
-      assert found(["Reset", "Recall settings", "Settings"], "set") ==
-               ["Settings", "Recall settings", "Reset"]
+      assert found(["Reset", "A set", "Settings"], "set") == ["Settings", "A set", "Reset"]
     end
 
     test "ranks an entry by the best match among its label and its keywords" do
@@ -133,12 +132,8 @@ defmodule Lanternhall.Platform.PaletteTest do
 
   describe "search/3 with dynamic entries" do
     test "ranks them with the index: start of the text, start of a word, any other match" do
-      assert found(
-               ["Closet key", "Old settings"],
-               ["Recall settings", "Settings", "Asset"],
-               "set"
-             ) ==
-               ["Settings", "Old settings", "Recall settings", "Asset", "Closet key"]
+      assert found(["Closet key", "Old settings"], ["A set", "Settings", "Asset"], "set") ==
+               ["Settings", "A set", "Old settings", "Asset", "Closet key"]
     end
 
     test "puts the entry of the index first among equal matches of one length" do

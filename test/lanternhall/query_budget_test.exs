@@ -12,10 +12,6 @@ defmodule Lanternhall.QueryBudgetTest do
     :ok = Sandbox.checkout(Repo)
   end
 
-  defp attached do
-    for %{id: {Lanternhall.QueryBudget, _ref} = id} <- :telemetry.list_handlers(@event), do: id
-  end
-
   test "passes at the budget and returns what the function returns" do
     result =
       assert_max_queries(2, fn ->
@@ -69,6 +65,8 @@ defmodule Lanternhall.QueryBudgetTest do
     assert_max_queries(0, fn -> :done end)
     assert_raise RuntimeError, fn -> assert_max_queries(0, fn -> raise "fixture" end) end
 
-    assert attached() == []
+    :telemetry.execute(@event, %{}, %{query: "SELECT 6"})
+
+    refute_received {{Lanternhall.QueryBudget, _ref}, _query}
   end
 end
