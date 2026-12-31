@@ -24,6 +24,12 @@ config :lanternhall, Lanternhall.Repo,
   journal_mode: :wal,
   busy_timeout: 2000
 
+config :lanternhall, Oban,
+  engine: Oban.Engines.Lite,
+  repo: Lanternhall.Repo,
+  pruner: Oban.Pruner,
+  lifeline: Oban.Lifeline
+
 config :lanternhall, LanternhallWeb.Endpoint,
   url: [host: "localhost"],
   http: [ip: {127, 0, 0, 1}],
@@ -74,7 +80,7 @@ config :lanternhall, :tailwind_sha256, %{
 
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
-  metadata: [:request_id]
+  metadata: [:request_id, :origin]
 
 config :phoenix, :json_library, Jason
 

@@ -2,7 +2,7 @@ defmodule Lanternhall.Fixtures.Features.Core do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
-  alias Lanternhall.Fixtures.Features.SearchWatch
+  alias Lanternhall.Fixtures.Features.{SearchWatch, Worker}
   alias Lanternhall.Platform.Palette.Entry
 
   @impl true
@@ -20,6 +20,16 @@ defmodule Lanternhall.Fixtures.Features.Core do
   @impl true
   def children(config) do
     [{Agent, fn -> config.feature_config.fixture_level end}]
+  end
+
+  @impl true
+  def cron(config) do
+    [{"@daily", Worker, args: %{level: config.feature_config.fixture_level}}]
+  end
+
+  @impl true
+  def allowed_hosts(_config) do
+    ["api.fixture-core.test", "api.fixture-core.test:8443", "localhost:4010"]
   end
 
   @impl true

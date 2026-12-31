@@ -52,5 +52,14 @@ defmodule Lanternhall.Platform.Feature do
 
   @callback palette_search(String.t()) :: [Entry.t()]
 
-  @optional_callbacks children: 1, nav_pages: 0, palette_entries: 0, palette_search: 1
+  @callback cron(Config.t()) :: [Oban.Cron.cron_input()]
+
+  @callback allowed_hosts(Config.t()) :: [String.t()]
+
+  @optional_callbacks children: 1,
+                      nav_pages: 0,
+                      palette_entries: 0,
+                      palette_search: 1,
+                      cron: 1,
+                      allowed_hosts: 1
 end

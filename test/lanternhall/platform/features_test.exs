@@ -8,7 +8,8 @@ defmodule Lanternhall.Platform.FeaturesTest do
     Invalid,
     Personal,
     Unstartable,
-    Work
+    Work,
+    Worker
   }
 
   alias Lanternhall.Platform.{Config, Features, PlatformFeature}
@@ -498,6 +499,37 @@ defmodule Lanternhall.Platform.FeaturesTest do
       [personal] = Personal.palette_search("la")
 
       refute personal in Features.palette_search("la")
+    end
+  end
+
+  describe "allowed_hosts/0" do
+    test "lists the hosts that the enabled features call" do
+      assert Features.allowed_hosts() == [
+               "api.fixture-core.test",
+               "api.fixture-core.test:8443",
+               "localhost:4010"
+             ]
+    end
+
+    test "leaves out the hosts of a feature the install leaves disabled" do
+      [host] = Integration.allowed_hosts(Config.get())
+
+      refute host in Features.allowed_hosts()
+    end
+  end
+
+  describe "cron/1" do
+    test "lists the cron entries of the enabled features, each given the validated config" do
+      config = config([PlatformFeature, Core], %{fixture_level: 3})
+
+      assert Features.cron(config) == [{"@daily", Worker, args: %{level: 3}}]
+    end
+
+    test "leaves out the entries of a feature the install leaves disabled" do
+      [entry] = Integration.cron(Config.get())
+
+      refute entry in Features.cron(Config.get())
+      assert [{"@daily", Worker, _options}] = Features.cron(Config.get())
     end
   end
 

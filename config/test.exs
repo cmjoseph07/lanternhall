@@ -14,6 +14,12 @@ config :lanternhall, LanternhallWeb.Endpoint,
 
 config :lanternhall, fixture_routes: true
 
+config :lanternhall, Oban, testing: :manual
+
+config :lanternhall, Lanternhall.Platform.HTTP,
+  plug: {Req.Test, Lanternhall.Platform.HTTP},
+  retry: false
+
 config :phoenix_test,
   otp_app: :lanternhall,
   playwright: [browser: :chromium]

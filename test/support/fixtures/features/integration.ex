@@ -2,6 +2,8 @@ defmodule Lanternhall.Fixtures.Features.Integration do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
+  alias Lanternhall.Fixtures.Features.Worker
+
   @impl true
   def id, do: :fixture_integration
 
@@ -13,4 +15,10 @@ defmodule Lanternhall.Fixtures.Features.Integration do
 
   @impl true
   def config_keys, do: []
+
+  @impl true
+  def cron(_config), do: [{"@hourly", Worker}]
+
+  @impl true
+  def allowed_hosts(_config), do: ["api.fixture-integration.test"]
 end

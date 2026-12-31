@@ -127,6 +127,24 @@ defmodule Lanternhall.Platform.Features do
         do: entry
   end
 
+  @spec cron(Config.t()) :: [Oban.Cron.cron_input()]
+  def cron(%Config{features: features} = config) do
+    for feature <- features,
+        implements?(feature, :cron, 1),
+        entry <- feature.cron(config),
+        do: entry
+  end
+
+  @spec allowed_hosts() :: [String.t()]
+  def allowed_hosts do
+    config = Config.get()
+
+    for feature <- config.features,
+        implements?(feature, :allowed_hosts, 1),
+        host <- feature.allowed_hosts(config),
+        do: host
+  end
+
   @doc """
   One supervisor per enabled feature with children, in registry order, with id
   `{:feature, id}`. Child ids then only need to be unique within their feature.

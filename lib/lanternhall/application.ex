@@ -16,7 +16,8 @@ defmodule Lanternhall.Application do
         Lanternhall.Repo,
         {Ecto.Migrator,
          repos: Application.fetch_env!(:lanternhall, :ecto_repos), skip: skip_migrations?()},
-        {Phoenix.PubSub, name: Lanternhall.PubSub}
+        {Phoenix.PubSub, name: Lanternhall.PubSub},
+        {Oban, oban_options(config)}
       ] ++
         Features.children(config) ++
         [
@@ -25,6 +26,12 @@ defmodule Lanternhall.Application do
 
     opts = [strategy: :one_for_one, name: Lanternhall.Supervisor]
     Supervisor.start_link(children, opts)
+  end
+
+  defp oban_options(config) do
+    :lanternhall
+    |> Application.fetch_env!(Oban)
+    |> Keyword.put(:cron, crontab: Features.cron(config))
   end
 
   defp skip_migrations? do
