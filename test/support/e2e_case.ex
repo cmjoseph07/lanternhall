@@ -87,6 +87,27 @@ defmodule LanternhallWeb.E2ECase do
 
   def type_into_focus(conn, text), do: Playwright.type(conn, "body", text)
 
+  def install_clock(conn) do
+    {:ok, _} = BrowserContext.clock_install(conn.context_id, timeout: timeout())
+
+    conn
+  end
+
+  def pause_clock(conn) do
+    send_message(conn.context_id, :clock_pause_at, %{
+      time_number: System.os_time(:millisecond) + 1_000
+    })
+
+    conn
+  end
+
+  def advance_clock(conn, milliseconds) do
+    {:ok, _} =
+      BrowserContext.clock_fast_forward(conn.context_id, ticks: milliseconds, timeout: timeout())
+
+    conn
+  end
+
   @doc """
   Runs `script` in every page the browser context loads from now on, before the page's own
   scripts.

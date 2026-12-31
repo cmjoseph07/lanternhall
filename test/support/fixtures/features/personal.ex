@@ -2,6 +2,7 @@ defmodule Lanternhall.Fixtures.Features.Personal do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
+  alias Lanternhall.Fixtures.Features.SearchWatch
   alias Lanternhall.Platform.Palette.Entry
 
   @impl true
@@ -41,6 +42,20 @@ defmodule Lanternhall.Fixtures.Features.Personal do
         label: "Fixture greeting",
         group: "Fixtures",
         action: {:event, :fixture_personal, "greet"}
+      }
+    ]
+  end
+
+  @impl true
+  def palette_search(query) do
+    SearchWatch.asked(id(), query)
+
+    [
+      %Entry{
+        id: "lark",
+        label: "Lark",
+        group: "Fixture finds",
+        action: {:event, :fixture_personal, "lark"}
       }
     ]
   end

@@ -2,6 +2,7 @@ defmodule Lanternhall.Fixtures.Features.Core do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
+  alias Lanternhall.Fixtures.Features.SearchWatch
   alias Lanternhall.Platform.Palette.Entry
 
   @impl true
@@ -44,6 +45,21 @@ defmodule Lanternhall.Fixtures.Features.Core do
         action: {:navigate, "/fixtures/core/fields"}
       }
     ]
+  end
+
+  @impl true
+  def palette_search(query) do
+    SearchWatch.asked(id(), query)
+
+    for label <- ["Lab", "Lantern", "Oak lab", "Flagpole"],
+        String.contains?(String.downcase(label), query) do
+      %Entry{
+        id: label,
+        label: label,
+        group: "Fixture finds",
+        action: {:navigate, "/fixtures/core/fields"}
+      }
+    end
   end
 
   defp level(:error), do: {:ok, 1}

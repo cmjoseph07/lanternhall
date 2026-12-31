@@ -20,16 +20,26 @@ defmodule Lanternhall.Platform.Palette do
     pages ++ Features.palette_entries()
   end
 
-  @spec search([Entry.t()], String.t()) :: [Entry.t()]
-  def search(index, query) do
-    case query |> String.trim() |> String.downcase() do
-      "" -> Enum.take(index, @max_results)
-      needle -> index |> ranked(needle) |> Enum.take(@max_results)
+  @spec dynamic(String.t()) :: [Entry.t()]
+  def dynamic(query) do
+    case needle(query) do
+      "" -> []
+      needle -> Features.palette_search(needle)
     end
   end
 
-  defp ranked(index, needle) do
-    matches = for entry <- index, rank = rank(entry, needle), do: {rank, entry}
+  @spec search([Entry.t()], [Entry.t()], String.t()) :: [Entry.t()]
+  def search(index, dynamic, query) do
+    case needle(query) do
+      "" -> Enum.take(index, @max_results)
+      needle -> (index ++ dynamic) |> ranked(needle) |> Enum.take(@max_results)
+    end
+  end
+
+  defp needle(query), do: query |> String.trim() |> String.downcase()
+
+  defp ranked(entries, needle) do
+    matches = for entry <- entries, rank = rank(entry, needle), do: {rank, entry}
 
     matches
     |> Enum.sort_by(fn {rank, entry} -> {rank, String.length(entry.label)} end)

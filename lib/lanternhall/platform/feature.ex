@@ -50,5 +50,7 @@ defmodule Lanternhall.Platform.Feature do
 
   @callback palette_entries() :: [Entry.t()]
 
-  @optional_callbacks children: 1, nav_pages: 0, palette_entries: 0
+  @callback palette_search(String.t()) :: [Entry.t()]
+
+  @optional_callbacks children: 1, nav_pages: 0, palette_entries: 0, palette_search: 1
 end

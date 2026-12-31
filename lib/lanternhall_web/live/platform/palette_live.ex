@@ -114,6 +114,10 @@ defmodule LanternhallWeb.Platform.PaletteLive do
           this.el.addEventListener("mousedown", (event) => {
             if (!event.target.closest("input")) event.preventDefault()
           })
+          this.el.addEventListener("input", () => {
+            clearTimeout(this.typingPause)
+            this.typingPause = setTimeout(() => this.js().push(this.el, "search_dynamic"), 50)
+          })
         },
         updated() {
           if (this.dialog()) {
@@ -145,6 +149,7 @@ defmodule LanternhallWeb.Platform.PaletteLive do
   def handle_event("search", %{"query" => query}, socket) when is_binary(query),
     do: {:noreply, search(socket, String.slice(query, 0, max_query_length()))}
 
+  def handle_event("search_dynamic", _params, socket), do: {:noreply, search_dynamic(socket)}
   def handle_event("next", _params, socket), do: {:noreply, move(socket, 1)}
   def handle_event("previous", _params, socket), do: {:noreply, move(socket, -1)}
 
@@ -160,14 +165,35 @@ defmodule LanternhallWeb.Platform.PaletteLive do
 
   defp max_query_length, do: 100
 
-  defp closed(socket),
-    do: assign(socket, open?: false, form: to_form(%{"query" => ""}), results: [], active: 0)
+  defp closed(socket) do
+    assign(socket,
+      open?: false,
+      form: to_form(%{"query" => ""}),
+      dynamic: [],
+      results: [],
+      active: 0
+    )
+  end
 
   defp search(socket, query) do
     assign(socket,
       form: to_form(%{"query" => query}),
-      results: Palette.search(socket.assigns.index, query),
+      results: Palette.search(socket.assigns.index, socket.assigns.dynamic, query),
       active: 0
+    )
+  end
+
+  defp search_dynamic(socket) do
+    %{index: index, form: form, results: listed, active: active} = socket.assigns
+    query = form[:query].value
+    moved_to = active > 0 && Enum.at(listed, active)
+    dynamic = Palette.dynamic(query)
+    results = Palette.search(index, dynamic, query)
+
+    assign(socket,
+      dynamic: dynamic,
+      results: results,
+      active: Enum.find_index(results, &(&1 == moved_to)) || 0
     )
   end
 

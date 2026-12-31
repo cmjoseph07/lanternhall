@@ -14,8 +14,10 @@ defmodule Lanternhall.Platform.PaletteTest do
     }
   end
 
-  defp found(labels, query) do
-    labels |> Enum.map(&entry/1) |> Palette.search(query) |> Enum.map(& &1.label)
+  defp labels(entries), do: Enum.map(entries, & &1.label)
+
+  defp found(index, dynamic \\ [], query) do
+    index |> Enum.map(&entry/1) |> Palette.search(Enum.map(dynamic, &entry/1), query) |> labels()
   end
 
   describe "index/0" do
@@ -39,7 +41,7 @@ defmodule Lanternhall.Platform.PaletteTest do
     end
   end
 
-  describe "search/2 matching" do
+  describe "search/3 matching" do
     test "finds the labels that hold the query's letters in order, with gaps" do
       assert found(["Settings", "Landing"], "stg") == ["Settings"]
       assert found(["Settings", "Landing"], "ldg") == ["Landing"]
@@ -69,11 +71,11 @@ defmodule Lanternhall.Platform.PaletteTest do
     test "matches a keyword as it matches the label" do
       index = [entry("Settings", ["preferences"]), entry("Landing")]
 
-      assert index |> Palette.search("pref") |> Enum.map(& &1.label) == ["Settings"]
+      assert index |> Palette.search([], "pref") |> labels() == ["Settings"]
     end
   end
 
-  describe "search/2 ranking" do
+  describe "search/3 ranking" do
     test "puts a label that starts with the query first, then one with a word that starts with it, then any other match" do
       assert found(["Reset", "Recall settings", "Settings"], "set") ==
                ["Settings", "Recall settings", "Reset"]
@@ -82,7 +84,7 @@ defmodule Lanternhall.Platform.PaletteTest do
     test "ranks an entry by the best match among its label and its keywords" do
       index = [entry("Reset"), entry("Resets", ["settings"])]
 
-      assert index |> Palette.search("set") |> Enum.map(& &1.label) == ["Resets", "Reset"]
+      assert index |> Palette.search([], "set") |> labels() == ["Resets", "Reset"]
     end
 
     test "starts a word after any character that is no letter and no digit" do
@@ -111,7 +113,7 @@ defmodule Lanternhall.Platform.PaletteTest do
     end
   end
 
-  describe "search/2 limit" do
+  describe "search/3 limit" do
     test "returns the first 20 entries of the index for an empty query" do
       labels = Enum.map(1..25, &"Entry #{&1}")
 
@@ -126,6 +128,52 @@ defmodule Lanternhall.Platform.PaletteTest do
 
       assert length(results) == 20
       assert hd(results) == "Settings"
+    end
+  end
+
+  describe "search/3 with dynamic entries" do
+    test "ranks them with the index: start of the text, start of a word, any other match" do
+      assert found(
+               ["Closet key", "Old settings"],
+               ["Recall settings", "Settings", "Asset"],
+               "set"
+             ) ==
+               ["Settings", "Old settings", "Recall settings", "Asset", "Closet key"]
+    end
+
+    test "puts the entry of the index first among equal matches of one length" do
+      assert found(["Setb"], ["Seta"], "set") == ["Setb", "Seta"]
+    end
+
+    test "lists none of them for an empty query" do
+      assert found(["Settings"], ["Setup"], "") == ["Settings"]
+      assert found(["Settings"], ["Setup"], "   ") == ["Settings"]
+    end
+
+    test "returns the 20 best matches of both" do
+      results = found(Enum.map(1..12, &"Reset #{&1}"), Enum.map(1..12, &"Set #{&1}"), "set")
+
+      assert results == Enum.map(1..12, &"Set #{&1}") ++ Enum.map(1..8, &"Reset #{&1}")
+    end
+  end
+
+  describe "dynamic/1" do
+    test "holds the entries the enabled features find for the query" do
+      assert "la" |> Palette.dynamic() |> Enum.map(&{&1.group, &1.label, &1.action}) == [
+               {"Fixture finds", "Lab", {:navigate, "/fixtures/core/fields"}},
+               {"Fixture finds", "Lantern", {:navigate, "/fixtures/core/fields"}},
+               {"Fixture finds", "Oak lab", {:navigate, "/fixtures/core/fields"}},
+               {"Fixture finds", "Flagpole", {:navigate, "/fixtures/core/fields"}}
+             ]
+    end
+
+    test "asks for the query without the spaces around it and in lower case" do
+      assert "  OAK " |> Palette.dynamic() |> labels() == ["Oak lab"]
+    end
+
+    test "asks no feature for an empty query" do
+      assert Palette.dynamic("") == []
+      assert Palette.dynamic("   ") == []
     end
   end
 end

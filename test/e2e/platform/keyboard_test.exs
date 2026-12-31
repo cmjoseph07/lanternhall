@@ -1,6 +1,7 @@
 defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
   use LanternhallWeb.E2ECase
 
+  alias Lanternhall.Fixtures.Features.SearchWatch
   alias PhoenixTest.Playwright
   alias PlaywrightEx.Frame
 
@@ -430,6 +431,57 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
         &assert/1
       )
       |> open_palette()
+    end
+  end
+
+  describe "typing in the open palette" do
+    test "lists what a feature finds among the static entries, and Enter runs it",
+         %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> type_into_focus("la")
+      |> assert_has("#palette-option-0[aria-selected=true]", text: "Lab")
+      |> assert_has("#palette-option-0", text: "Fixture finds")
+      |> assert_has("#palette-option-1", text: "Landing")
+      |> assert_has("#palette-option-4", text: "Flagpole")
+      |> press("Enter")
+      |> assert_path(~p"/fixtures/core/fields")
+      |> assert_has("#fixture-input")
+      |> refute_has("#palette-dialog")
+    end
+
+    test "filters the static entries at each key, and asks the features once, 50 ms after the last key",
+         %{conn: conn} do
+      SearchWatch.start()
+
+      conn
+      |> install_clock()
+      |> open(~p"/")
+      |> open_palette()
+      |> pause_clock()
+      |> type_into_focus("la")
+      |> assert_has("#palette-option-0", text: "Landing")
+      |> advance_clock(49)
+      |> type_into_focus("b")
+      |> assert_has("#palette-empty", text: "No matches")
+      |> advance_clock(49)
+
+      refute_receive {:asked, _feature, _query}, 100
+
+      conn
+      |> advance_clock(1)
+      |> assert_has("#palette-option-0", text: "Lab")
+      |> assert_has("#palette-option-1", text: "Oak lab")
+
+      assert_received {:asked, :fixture_core, "lab"}
+
+      conn
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-1[aria-selected=true]")
+      |> advance_clock(50)
+
+      refute_receive {:asked, _feature, _query}, 100
     end
   end
 

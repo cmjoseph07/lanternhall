@@ -119,6 +119,14 @@ defmodule Lanternhall.Platform.Features do
   @spec palette_entries() :: [Entry.t()]
   def palette_entries, do: Enum.flat_map(Config.get().features, &returned(&1, :palette_entries))
 
+  @spec palette_search(String.t()) :: [Entry.t()]
+  def palette_search(query) do
+    for feature <- Config.get().features,
+        implements?(feature, :palette_search, 1),
+        entry <- feature.palette_search(query),
+        do: entry
+  end
+
   @doc """
   One supervisor per enabled feature with children, in registry order, with id
   `{:feature, id}`. Child ids then only need to be unique within their feature.

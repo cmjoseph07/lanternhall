@@ -439,6 +439,23 @@ defmodule Lanternhall.Platform.FeaturesTest do
     end
   end
 
+  describe "palette_search/1" do
+    test "lists what the enabled features that search find for the query, in registry order" do
+      assert Enum.map(Features.palette_search("la"), &{&1.group, &1.label, &1.action}) == [
+               {"Fixture finds", "Lab", {:navigate, "/fixtures/core/fields"}},
+               {"Fixture finds", "Lantern", {:navigate, "/fixtures/core/fields"}},
+               {"Fixture finds", "Oak lab", {:navigate, "/fixtures/core/fields"}},
+               {"Fixture finds", "Flagpole", {:navigate, "/fixtures/core/fields"}}
+             ]
+    end
+
+    test "leaves out what a feature the install leaves disabled finds" do
+      [personal] = Personal.palette_search("la")
+
+      refute personal in Features.palette_search("la")
+    end
+  end
+
   describe "enabled?/1" do
     test "is true for a feature in the enabled set stored at boot" do
       assert Features.enabled?(:fixture_core)
