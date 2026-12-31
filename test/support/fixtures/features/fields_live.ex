@@ -7,7 +7,7 @@ defmodule Lanternhall.Fixtures.Features.FieldsLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} title="Fixture fields" current_path={@current_path}>
+    <Layouts.app socket={@socket} flash={@flash} title="Fixture fields" current_path={@current_path}>
       <input id="fixture-input" type="text" aria-label="Fixture input" />
       <textarea id="fixture-textarea" aria-label="Fixture textarea"></textarea>
       <select id="fixture-select" aria-label="Fixture select">
@@ -23,7 +23,9 @@ defmodule Lanternhall.Fixtures.Features.FieldsLive do
       >
         Toggle the layer
       </button>
-      <div id="fixture-layer" data-layer hidden>Fixture layer</div>
+      <div id="fixture-layer" data-layer={JS.set_attribute({"hidden", ""})} hidden>
+        Fixture layer
+      </div>
       <p :for={line <- 1..80}>Fixture line {line}</p>
       <a id="fixture-last-link" href="#fixture-input">Back to the first field</a>
     </Layouts.app>

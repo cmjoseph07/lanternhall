@@ -33,10 +33,12 @@
   window.addEventListener("storage", (e) => {
     if (e.key === "phx:theme" || e.key === null) apply(load())
   })
-  window.addEventListener("phx:set-theme", (e) => {
-    save(e.target.dataset.phxTheme)
-    apply(e.target.dataset.phxTheme)
-  })
+  for (const choice of choices) {
+    window.addEventListener(`phx:platform:theme-${choice}`, () => {
+      save(choice)
+      apply(choice)
+    })
+  }
   systemDark.addEventListener("change", () => {
     if (root.getAttribute("data-theme-choice") === "system") apply("system")
   })

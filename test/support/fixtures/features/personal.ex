@@ -2,6 +2,8 @@ defmodule Lanternhall.Fixtures.Features.Personal do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
+  alias Lanternhall.Platform.Palette.Entry
+
   @impl true
   def id, do: :fixture_personal
 
@@ -27,6 +29,18 @@ defmodule Lanternhall.Fixtures.Features.Personal do
         path: "/fixtures/personal",
         position: 20,
         icon: "hero-exclamation-circle"
+      }
+    ]
+  end
+
+  @impl true
+  def palette_entries do
+    [
+      %Entry{
+        id: "greeting",
+        label: "Fixture greeting",
+        group: "Fixtures",
+        action: {:event, :fixture_personal, "greet"}
       }
     ]
   end

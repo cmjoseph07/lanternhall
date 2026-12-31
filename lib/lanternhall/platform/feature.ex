@@ -6,6 +6,7 @@ defmodule Lanternhall.Platform.Feature do
   """
 
   alias Lanternhall.Platform.Config
+  alias Lanternhall.Platform.Palette.Entry
 
   @type id :: atom()
   @type kind :: :core | :personal | :work
@@ -47,5 +48,7 @@ defmodule Lanternhall.Platform.Feature do
 
   @callback nav_pages() :: [nav_page()]
 
-  @optional_callbacks children: 1, nav_pages: 0
+  @callback palette_entries() :: [Entry.t()]
+
+  @optional_callbacks children: 1, nav_pages: 0, palette_entries: 0
 end

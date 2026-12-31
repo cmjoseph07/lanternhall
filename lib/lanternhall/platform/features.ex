@@ -7,6 +7,7 @@ defmodule Lanternhall.Platform.Features do
   """
 
   alias Lanternhall.Platform.{Config, Feature}
+  alias Lanternhall.Platform.Palette.Entry
 
   require Logger
 
@@ -115,6 +116,9 @@ defmodule Lanternhall.Platform.Features do
     |> Enum.sort_by(& &1.position)
   end
 
+  @spec palette_entries() :: [Entry.t()]
+  def palette_entries, do: Enum.flat_map(Config.get().features, &returned(&1, :palette_entries))
+
   @doc """
   One supervisor per enabled feature with children, in registry order, with id
   `{:feature, id}`. Child ids then only need to be unique within their feature.
@@ -180,8 +184,14 @@ defmodule Lanternhall.Platform.Features do
       "a list of {key, validator} pairs, each key an atom listed once and each validator a 1-arity function",
     nav_pages:
       "a list of maps with exactly the keys label, path, position and icon: a non-empty string, " <>
-        ~s(a string that starts with "/", a positive integer and a string that starts with "hero-")
+        ~s(a string that starts with "/", a positive integer and a string that starts with "hero-"),
+    palette_entries:
+      "a list of %Lanternhall.Platform.Palette.Entry{} structs, each id listed once: " <>
+        "id, label and group non-empty strings, keywords a list of strings, and action " <>
+        ~s({:navigate, path} with a path that starts with "/" or {:event, feature id, name} with a non-empty string name)
   ]
+
+  @optional_shapes [:nav_pages, :palette_entries]
 
   defp shape_problems(feature) do
     Enum.flat_map(@shapes, fn {callback, expected} ->
@@ -195,8 +205,8 @@ defmodule Lanternhall.Platform.Features do
     end)
   end
 
-  defp returned(feature, :nav_pages) do
-    if implements?(feature, :nav_pages, 0), do: feature.nav_pages(), else: []
+  defp returned(feature, callback) when callback in @optional_shapes do
+    if implements?(feature, callback, 0), do: apply(feature, callback, []), else: []
   end
 
   defp returned(feature, callback), do: apply(feature, callback, [])
@@ -210,6 +220,9 @@ defmodule Lanternhall.Platform.Features do
 
   defp valid_shape?(:nav_pages, pages), do: list_of?(pages, &nav_page?/1)
 
+  defp valid_shape?(:palette_entries, entries),
+    do: list_of?(entries, &palette_entry?/1) and entries == Enum.uniq_by(entries, & &1.id)
+
   defp config_key?({key, validator}), do: is_atom(key) and is_function(validator, 1)
   defp config_key?(_entry), do: false
 
@@ -219,6 +232,19 @@ defmodule Lanternhall.Platform.Features do
   end
 
   defp nav_page?(_page), do: false
+
+  defp palette_entry?(%Entry{} = entry) do
+    Enum.all?([entry.id, entry.label, entry.group], &non_empty_string?/1) and
+      list_of?(entry.keywords, &is_binary/1) and palette_action?(entry.action)
+  end
+
+  defp palette_entry?(_entry), do: false
+
+  defp palette_action?({:navigate, "/" <> _}), do: true
+  defp palette_action?({:event, feature, name}), do: is_atom(feature) and non_empty_string?(name)
+  defp palette_action?(_action), do: false
+
+  defp non_empty_string?(value), do: is_binary(value) and value != ""
 
   defp list_of?(value, valid?),
     do: is_list(value) and not List.improper?(value) and Enum.all?(value, valid?)

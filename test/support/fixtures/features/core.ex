@@ -2,6 +2,8 @@ defmodule Lanternhall.Fixtures.Features.Core do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
+  alias Lanternhall.Platform.Palette.Entry
+
   @impl true
   def id, do: :fixture_core
 
@@ -27,6 +29,19 @@ defmodule Lanternhall.Fixtures.Features.Core do
         path: "/fixtures/core",
         position: 30,
         icon: "hero-information-circle"
+      }
+    ]
+  end
+
+  @impl true
+  def palette_entries do
+    [
+      %Entry{
+        id: "fields",
+        label: "Fixture fields",
+        group: "Fixtures",
+        keywords: ["inputs"],
+        action: {:navigate, "/fixtures/core/fields"}
       }
     ]
   end

@@ -26,7 +26,7 @@ defmodule LanternhallWeb.Platform.Settings.InstallLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} title={@page_title} current_path={@current_path}>
+    <Layouts.app socket={@socket} flash={@flash} title={@page_title} current_path={@current_path}>
       <section id="install" aria-labelledby="install-heading" class="space-y-3">
         <h2 id="install-heading" class="text-sm font-semibold text-base-content/70">Install</h2>
         <dl class="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-box bg-base-200 p-4 text-sm">

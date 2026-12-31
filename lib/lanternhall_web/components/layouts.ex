@@ -28,6 +28,7 @@ defmodule LanternhallWeb.Layouts do
     """
   end
 
+  attr :socket, Phoenix.LiveView.Socket, required: true
   attr :flash, :map, required: true
   attr :title, :string, required: true
   attr :current_path, :string, required: true
@@ -48,6 +49,7 @@ defmodule LanternhallWeb.Layouts do
       </main>
     </div>
 
+    {live_render(@socket, LanternhallWeb.Platform.PaletteLive, id: "palette", sticky: true)}
     <.flash_group flash={@flash} />
     """
   end
@@ -179,7 +181,7 @@ defmodule LanternhallWeb.Layouts do
         type="button"
         data-phx-theme={choice}
         aria-label={label}
-        phx-click={JS.dispatch("phx:set-theme")}
+        phx-click={JS.dispatch("phx:platform:theme-#{choice}")}
         class={[
           "relative flex size-8 cursor-pointer items-center justify-center rounded-full",
           "text-base-content/70 hover:text-base-content motion-safe:transition-colors",

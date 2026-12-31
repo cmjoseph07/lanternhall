@@ -2,6 +2,7 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
   use LanternhallWeb.E2ECase
 
   alias PhoenixTest.Playwright
+  alias PlaywrightEx.Frame
 
   @record_keys """
   window.__keys = { firstDocument: false, followed: 0, last: null };
@@ -60,6 +61,65 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       "taken" => false
     }
   end
+
+  defp taken(key, held \\ []), do: %{left_alone(key, held) | "taken" => true}
+
+  defp report_platform(conn, platform) do
+    add_init_script(conn, """
+    Object.defineProperty(Navigator.prototype, "platform", { get: () => "#{platform}" });
+    """)
+  end
+
+  defp click_at(conn, selector, x, y) do
+    {:ok, _} =
+      Frame.click(conn.frame_id,
+        selector: selector,
+        position: %{x: x, y: y},
+        timeout: Playwright.Config.global(:timeout)
+      )
+
+    conn
+  end
+
+  defp open_fixture_layer(conn) do
+    conn
+    |> open(~p"/fixtures/core/fields")
+    |> Playwright.click("#fixture-layer-toggle")
+    |> assert_has("#fixture-layer")
+  end
+
+  defp dispatch_keydown(conn, key) do
+    Playwright.evaluate(conn, """
+    void document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", { ...#{JSON.encode!(key)}, bubbles: true, cancelable: true })
+    )
+    """)
+  end
+
+  defp field_value(conn, id, expected) do
+    Playwright.evaluate(
+      conn,
+      ~s|document.getElementById("#{id}").value|,
+      &assert(&1 == expected)
+    )
+  end
+
+  @palette_boxes """
+  (() => {
+    const box = (element) => {
+      const { top, bottom } = element.getBoundingClientRect();
+      return { top, bottom };
+    };
+    const list = document.getElementById("palette-results");
+    return {
+      window: window.innerHeight,
+      panel: box(document.getElementById("palette-panel")),
+      list: box(list),
+      overflows: list.scrollHeight > list.clientHeight,
+      active: box(list.querySelector("[aria-selected=true]"))
+    };
+  })()
+  """
 
   describe "a number key" do
     test "follows its nav entry in one document: 0 to Settings, 2 to the second page, 1 to Landing",
@@ -168,6 +228,303 @@ defmodule LanternhallWeb.E2E.Platform.KeyboardTest do
       |> press("1")
       |> assert_path(~p"/")
       |> assert_has("#app-version")
+    end
+  end
+
+  describe "the palette shortcut" do
+    for {platform, chord, held, other, other_held} <- [
+          {"MacIntel", "Meta+k", "metaKey", "Control+k", "ctrlKey"},
+          {"Linux x86_64", "Control+k", "ctrlKey", "Meta+k", "metaKey"}
+        ] do
+      test "is #{chord} where the browser reports the platform #{platform}, and #{other} is left alone",
+           %{conn: conn} do
+        conn
+        |> report_platform(unquote(platform))
+        |> open(~p"/")
+        |> press(unquote(other))
+        |> assert_last_key(left_alone("k", [unquote(other_held)]))
+        |> press(unquote(chord))
+        |> assert_has("#palette-input:focus")
+        |> assert_last_key(taken("k", [unquote(held)]))
+      end
+    end
+
+    for keys <- ["Meta+Shift+k", "Meta+Alt+k", "Meta+Control+k"] do
+      test "pressed as #{keys} is left alone", %{conn: conn} do
+        conn
+        |> report_platform("MacIntel")
+        |> open(~p"/")
+        |> press(unquote(keys))
+        |> Playwright.evaluate("window.__keys.last.defaultPrevented", &refute/1)
+        |> press("Meta+k")
+        |> assert_has("#palette-input:focus")
+      end
+    end
+
+    test "pressed again closes the palette and returns the focus to where it was",
+         %{conn: conn} do
+      conn
+      |> open(~p"/fixtures/core/fields")
+      |> Playwright.evaluate(~s|document.getElementById("fixture-layer-toggle").focus()|)
+      |> open_palette()
+      |> press("ControlOrMeta+k")
+      |> refute_has("#palette-dialog")
+      |> assert_has("#fixture-layer-toggle:focus")
+    end
+
+    test "works from inside a field, and what is typed next goes to the palette",
+         %{conn: conn} do
+      conn
+      |> open(~p"/fixtures/core/fields")
+      |> Playwright.press("#fixture-input", "ControlOrMeta+k")
+      |> assert_has("#palette-input:focus")
+      |> type_into_focus("x")
+      |> field_value("palette-input", "x")
+      |> field_value("fixture-input", "")
+    end
+
+    test "works while Caps Lock makes the key a capital K", %{conn: conn} do
+      conn
+      |> report_platform("MacIntel")
+      |> open(~p"/")
+      |> dispatch_keydown(%{key: "K", metaKey: true})
+      |> assert_has("#palette-input:focus")
+    end
+
+    test "held down toggles once", %{conn: conn} do
+      conn
+      |> report_platform("MacIntel")
+      |> open(~p"/")
+      |> press("Meta+k")
+      |> assert_has("#palette-input:focus")
+      |> dispatch_keydown(%{key: "k", metaKey: true, repeat: true})
+      |> assert_last_key(taken("k", ["metaKey"]))
+      |> press("Meta+k")
+      |> refute_has("#palette-dialog")
+    end
+  end
+
+  describe "the open palette" do
+    test "moves the active entry by ArrowDown and ArrowUp, and the caret stays where it is",
+         %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> type_into_focus("s")
+      |> assert_has("#palette-option-0[aria-selected=true]", text: "Settings")
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-1[aria-selected=true]", text: "Theme: system")
+      |> assert_last_key(taken("ArrowDown"))
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-2[aria-selected=true]", text: "Fixture fields")
+      |> press("ArrowUp")
+      |> assert_has("#palette-option-1[aria-selected=true]")
+      |> assert_last_key(taken("ArrowUp"))
+      |> Playwright.evaluate(
+        ~s|document.getElementById("palette-input").selectionStart|,
+        &assert(&1 == 1)
+      )
+    end
+
+    test "leaves an arrow pressed with Shift to the field", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> press("Shift+ArrowDown")
+      |> assert_last_key(left_alone("ArrowDown", ["shiftKey"]))
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-1[aria-selected=true]")
+    end
+
+    test "leaves an arrow pressed during a text composition to the field", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> dispatch_keydown(%{key: "ArrowDown", isComposing: true})
+      |> assert_last_key(left_alone("ArrowDown"))
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-1[aria-selected=true]")
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-2[aria-selected=true]")
+    end
+
+    @tag browser_context_opts: [viewport: %{width: 1024, height: 320}]
+    test "in a short window stays inside it and scrolls the active entry into view",
+         %{conn: conn} do
+      conn = conn |> open(~p"/") |> open_palette()
+
+      conn = Enum.reduce(1..6, conn, fn _, conn -> press(conn, "ArrowDown") end)
+
+      conn
+      |> assert_has("#palette-option-6[aria-selected=true]")
+      |> Playwright.evaluate(@palette_boxes, fn boxes ->
+        assert boxes["overflows"]
+        assert boxes["panel"]["top"] >= 0
+        assert boxes["panel"]["bottom"] <= boxes["window"]
+        assert boxes["active"]["bottom"] <= boxes["list"]["bottom"]
+      end)
+
+      conn = Enum.reduce(1..6, conn, fn _, conn -> press(conn, "ArrowUp") end)
+
+      conn
+      |> assert_has("#palette-option-0[aria-selected=true]")
+      |> Playwright.evaluate(@palette_boxes, fn boxes ->
+        assert boxes["active"]["top"] >= boxes["list"]["top"]
+      end)
+    end
+
+    test "takes a typed digit into its field", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> type_into_focus("1")
+      |> field_value("palette-input", "1")
+      |> assert_last_key(left_alone("1"))
+      |> assert_path(~p"/")
+    end
+
+    test "runs the entry that is clicked, and the number keys work on the page it opens",
+         %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> Playwright.click("#palette-option-2")
+      |> assert_path(~p"/settings")
+      |> assert_has("#install")
+      |> refute_has("#palette-dialog")
+      |> press("1")
+      |> assert_path(~p"/")
+      |> assert_has("#app-version")
+    end
+
+    test "closes on a click outside its panel and returns the focus to where it was",
+         %{conn: conn} do
+      conn
+      |> open(~p"/fixtures/core/fields")
+      |> Playwright.evaluate(~s|document.getElementById("fixture-layer-toggle").focus()|)
+      |> open_palette()
+      |> click_at("#palette-dialog", 8, 8)
+      |> refute_has("#palette-dialog")
+      |> assert_has("#fixture-layer-toggle:focus")
+    end
+
+    test "stays open, its field focused, on a click inside its panel", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> click_at("#palette-form", 4, 4)
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-1[aria-selected=true]")
+      |> assert_has("#palette-input:focus")
+    end
+
+    test "is one element for the whole visit, whatever page is open", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> Playwright.evaluate(~s|void (window.__palette = document.getElementById("palette"))|)
+      |> press("0")
+      |> assert_path(~p"/settings")
+      |> assert_has("#install")
+      |> Playwright.evaluate(
+        ~s|window.__palette.isConnected && window.__palette === document.getElementById("palette")|,
+        &assert/1
+      )
+      |> open_palette()
+    end
+  end
+
+  describe "Escape" do
+    test "with no layer open is left alone", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> press("Escape")
+      |> assert_last_key(left_alone("Escape"))
+    end
+
+    test "closes the palette and returns the focus to the field it was in", %{conn: conn} do
+      conn
+      |> open(~p"/fixtures/core/fields")
+      |> Playwright.press("#fixture-input", "ControlOrMeta+k")
+      |> assert_has("#palette-input:focus")
+      |> press("Escape")
+      |> refute_has("#palette-dialog")
+      |> assert_last_key(taken("Escape"))
+      |> assert_has("#fixture-input:focus")
+    end
+
+    test "closes only the top layer: the palette first, then the layer under it",
+         %{conn: conn} do
+      conn
+      |> open_fixture_layer()
+      |> open_palette()
+      |> press("Escape")
+      |> assert_has("#fixture-layer")
+      |> refute_has("#palette-dialog")
+      |> press("Escape")
+      |> refute_has("#fixture-layer")
+      |> assert_last_key(taken("Escape"))
+      |> press("Escape")
+      |> assert_last_key(left_alone("Escape"))
+    end
+
+    for {keys, held} <- [
+          {"Shift+Escape", "shiftKey"},
+          {"Control+Escape", "ctrlKey"},
+          {"Alt+Escape", "altKey"},
+          {"Meta+Escape", "metaKey"}
+        ] do
+      test "pressed as #{keys} is left alone", %{conn: conn} do
+        conn
+        |> open_fixture_layer()
+        |> press(unquote(keys))
+        |> assert_last_key(left_alone("Escape", [unquote(held)]))
+        |> assert_has("#fixture-layer")
+      end
+    end
+
+    test "pressed during a text composition is left alone", %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> open_palette()
+      |> dispatch_keydown(%{key: "Escape", isComposing: true})
+      |> assert_last_key(left_alone("Escape"))
+      |> press("ArrowDown")
+      |> assert_has("#palette-option-1[aria-selected=true]")
+    end
+
+    test "held down closes no layer by its repeats", %{conn: conn} do
+      conn
+      |> open_fixture_layer()
+      |> dispatch_keydown(%{key: "Escape", repeat: true})
+      |> assert_last_key(left_alone("Escape"))
+      |> assert_has("#fixture-layer")
+    end
+  end
+
+  describe "the keyboard tour" do
+    test "goes by number keys, the palette and browser back, all in one document",
+         %{conn: conn} do
+      conn
+      |> open(~p"/")
+      |> press("0")
+      |> assert_path(~p"/settings")
+      |> assert_has("#install")
+      |> press("1")
+      |> assert_path(~p"/")
+      |> assert_has("#app-version")
+      |> open_palette()
+      |> type_into_focus("sett")
+      |> press("Enter")
+      |> assert_path(~p"/settings")
+      |> assert_has("#install")
+      |> refute_has("#palette-dialog")
+      |> Playwright.evaluate("history.back()")
+      |> assert_path(~p"/")
+      |> assert_has("#app-version")
+      |> Playwright.evaluate("window.__keys", fn keys ->
+        assert keys["firstDocument"]
+        assert keys["followed"] == 3
+      end)
     end
   end
 

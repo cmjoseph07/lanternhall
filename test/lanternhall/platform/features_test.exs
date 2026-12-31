@@ -12,10 +12,18 @@ defmodule Lanternhall.Platform.FeaturesTest do
   }
 
   alias Lanternhall.Platform.{Config, Features, PlatformFeature}
+  alias Lanternhall.Platform.Palette.Entry
 
   @registry [PlatformFeature, Core, Personal, Work, Integration]
 
   @nav_page %{label: "Fixture", path: "/fixture", position: 1, icon: "hero-home"}
+
+  @palette_entry %Entry{
+    id: "fixture",
+    label: "Fixture",
+    group: "Fixtures",
+    action: {:navigate, "/fixture"}
+  }
 
   defp config(features, feature_config) do
     %Config{
@@ -139,6 +147,54 @@ defmodule Lanternhall.Platform.FeaturesTest do
                    inspect(pages) <>
                    "; it must be a list of maps with exactly the keys label, path, position and icon: " <>
                    ~s(a non-empty string, a string that starts with "/", a positive integer and a string that starts with "hero-")
+               ]
+      end
+    end
+
+    test "accepts palette entries of the shape the behaviour names" do
+      Process.put(Invalid.PaletteEntriesFromProcess, [
+        @palette_entry,
+        %{@palette_entry | id: "greet", keywords: ["hello"], action: {:event, :fixture, "greet"}}
+      ])
+
+      assert Features.validate([Invalid.PaletteEntriesFromProcess]) == :ok
+    end
+
+    for {why, entries} <- [
+          {"that are no list", @palette_entry},
+          {"in an improper list", [@palette_entry | :tail]},
+          {"with an entry that is no palette entry", [Map.from_struct(@palette_entry)]},
+          {"with an id listed twice", [@palette_entry, %{@palette_entry | label: "Other"}]},
+          {"with an empty id", [%{@palette_entry | id: ""}]},
+          {"with an id that is no string", [%{@palette_entry | id: :fixture}]},
+          {"with an empty label", [%{@palette_entry | label: ""}]},
+          {"with a label that is no string", [%{@palette_entry | label: nil}]},
+          {"with an empty group", [%{@palette_entry | group: ""}]},
+          {"with a group that is no string", [%{@palette_entry | group: :fixtures}]},
+          {"with keywords that are no list", [%{@palette_entry | keywords: "fixture"}]},
+          {"with keywords in an improper list", [%{@palette_entry | keywords: ["a" | "b"]}]},
+          {"with a keyword that is no string", [%{@palette_entry | keywords: [:fixture]}]},
+          {"with a path that does not start with a slash",
+           [%{@palette_entry | action: {:navigate, "fixture"}}]},
+          {"with a path that is no string", [%{@palette_entry | action: {:navigate, nil}}]},
+          {"with an event of a feature id that is no atom",
+           [%{@palette_entry | action: {:event, "fixture", "greet"}}]},
+          {"with an event without a name", [%{@palette_entry | action: {:event, :fixture, ""}}]},
+          {"with an event whose name is no string",
+           [%{@palette_entry | action: {:event, :fixture, :greet}}]},
+          {"with an action the behaviour does not name",
+           [%{@palette_entry | action: {:open, "/fixture"}}]}
+        ] do
+      test "refuses palette entries #{why}" do
+        entries = unquote(Macro.escape(entries))
+        Process.put(Invalid.PaletteEntriesFromProcess, entries)
+
+        assert registry_problems([Invalid.PaletteEntriesFromProcess]) == [
+                 "has Lanternhall.Fixtures.Features.Invalid.PaletteEntriesFromProcess.palette_entries/0 return " <>
+                   inspect(entries) <>
+                   "; it must be a list of %Lanternhall.Platform.Palette.Entry{} structs, each id listed once: " <>
+                   "id, label and group non-empty strings, keywords a list of strings, and action " <>
+                   ~s({:navigate, path} with a path that starts with "/" or {:event, feature id, name} with a non-empty string name)
                ]
       end
     end
@@ -363,6 +419,23 @@ defmodule Lanternhall.Platform.FeaturesTest do
       [personal] = Personal.nav_pages()
 
       refute personal in Features.nav_pages()
+    end
+  end
+
+  describe "palette_entries/0" do
+    test "lists the enabled features' entries in registry order" do
+      assert Enum.map(Features.palette_entries(), &{&1.group, &1.label, &1.action}) == [
+               {"Theme", "Theme: dark", {:event, :platform, "theme-dark"}},
+               {"Theme", "Theme: light", {:event, :platform, "theme-light"}},
+               {"Theme", "Theme: system", {:event, :platform, "theme-system"}},
+               {"Fixtures", "Fixture fields", {:navigate, "/fixtures/core/fields"}}
+             ]
+    end
+
+    test "leaves out the entries of a feature the install leaves disabled" do
+      [personal] = Personal.palette_entries()
+
+      refute personal in Features.palette_entries()
     end
   end
 

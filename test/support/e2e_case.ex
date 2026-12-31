@@ -79,6 +79,14 @@ defmodule LanternhallWeb.E2ECase do
   def choose_theme(conn, choice),
     do: Playwright.click(conn, "#theme-toggle button[data-phx-theme=#{choice}]")
 
+  def open_palette(conn) do
+    conn
+    |> Playwright.press("body", "ControlOrMeta+k")
+    |> PhoenixTest.assert_has("#palette-input:focus")
+  end
+
+  def type_into_focus(conn, text), do: Playwright.type(conn, "body", text)
+
   @doc """
   Runs `script` in every page the browser context loads from now on, before the page's own
   scripts.

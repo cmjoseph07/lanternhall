@@ -23,7 +23,7 @@ defmodule Lanternhall.Fixtures.Features.CoreLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app flash={@flash} title="Fixture core" current_path={@current_path}>
+    <Layouts.app socket={@socket} flash={@flash} title="Fixture core" current_path={@current_path}>
       <p id="fixture-core">Enabled fixture page</p>
       <.link id="to-fixture-personal" navigate={~p"/fixtures/personal"}>
         Disabled fixture page

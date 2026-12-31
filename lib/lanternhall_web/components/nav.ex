@@ -6,7 +6,10 @@ defmodule LanternhallWeb.Nav do
 
   alias Phoenix.LiveView.Socket
 
-  @spec on_mount(:default, map(), map(), Socket.t()) :: {:cont, Socket.t()}
+  @spec on_mount(:default, map() | :not_mounted_at_router, map(), Socket.t()) ::
+          {:cont, Socket.t()}
+  def on_mount(:default, :not_mounted_at_router, _session, socket), do: {:cont, socket}
+
   def on_mount(:default, _params, _session, socket) do
     {:cont, attach_hook(socket, :current_path, :handle_params, &assign_current_path/3)}
   end
@@ -24,7 +27,7 @@ defmodule LanternhallWeb.Nav do
     ~H"""
     <nav
       id="nav"
-      phx-hook=".NumberKeys"
+      phx-hook=".ShellKeys"
       aria-label="Main"
       class="sticky top-12 h-[calc(100dvh-3rem)] self-start overflow-y-auto border-r border-base-300 bg-base-200 p-2"
     >
@@ -71,25 +74,41 @@ defmodule LanternhallWeb.Nav do
         </li>
       </ul>
     </nav>
-    <script :type={Phoenix.LiveView.ColocatedHook} name=".NumberKeys">
+    <script :type={Phoenix.LiveView.ColocatedHook} name=".ShellKeys">
       export default {
         mounted() {
           this.followNumberKey = (event) => {
             const { key, target } = event
             if (!/^\d$/.test(key)) return
-            if (event.repeat || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return
+            if (event.repeat || this.modifierHeld(event)) return
             if (target.isContentEditable || target.matches("input, textarea, select")) return
-            const layers = Array.from(document.querySelectorAll("[data-layer]"))
-            if (layers.some((layer) => layer.checkVisibility())) return
+            if (this.openLayers().length > 0) return
             const link = this.el.querySelector(`a[aria-keyshortcuts="${key}"]`)
             if (!link) return
             event.preventDefault()
             link.click()
           }
+          this.closeTopLayer = (event) => {
+            if (event.key !== "Escape" || event.isComposing) return
+            if (event.repeat || this.modifierHeld(event)) return
+            const top = this.openLayers().at(-1)
+            if (!top) return
+            event.preventDefault()
+            this.liveSocket.execJS(top, top.dataset.layer)
+          }
           window.addEventListener("keydown", this.followNumberKey)
+          window.addEventListener("keydown", this.closeTopLayer)
         },
         destroyed() {
           window.removeEventListener("keydown", this.followNumberKey)
+          window.removeEventListener("keydown", this.closeTopLayer)
+        },
+        modifierHeld(event) {
+          return event.shiftKey || event.ctrlKey || event.altKey || event.metaKey
+        },
+        openLayers() {
+          const layers = Array.from(document.querySelectorAll("[data-layer]"))
+          return layers.filter((layer) => layer.checkVisibility())
         },
       }
     </script>

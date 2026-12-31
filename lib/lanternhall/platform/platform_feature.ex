@@ -2,6 +2,8 @@ defmodule Lanternhall.Platform.PlatformFeature do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
+  alias Lanternhall.Platform.Palette.Entry
+
   @impl true
   def id, do: :platform
 
@@ -20,5 +22,17 @@ defmodule Lanternhall.Platform.PlatformFeature do
       %{label: "Landing", path: "/", position: 10, icon: "hero-home"},
       %{label: "Settings", path: "/settings", position: 1000, icon: "hero-cog-6-tooth"}
     ]
+  end
+
+  @impl true
+  def palette_entries do
+    for choice <- ~w(dark light system) do
+      %Entry{
+        id: "theme-#{choice}",
+        label: "Theme: #{choice}",
+        group: "Theme",
+        action: {:event, :platform, "theme-#{choice}"}
+      }
+    end
   end
 end

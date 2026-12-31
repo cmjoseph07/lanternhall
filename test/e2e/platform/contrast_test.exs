@@ -78,7 +78,7 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   # `background-color`), and every focusable element must show a focus ring of 3:1
   # against what lies around it (2.4.7, 1.4.11). Logos are exempt (1.4.3).
   @measure_page """
-  (async () => {
+  (async (root) => {
     const settle = () => Promise.all(document.getAnimations().map((a) => a.finished));
     await settle();
     #{@paint}
@@ -110,7 +110,9 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
       return [rect.left + rect.width / 2, rect.top + rect.height / 2];
     };
     const exempt = (el) => el.closest("[role=img], script, style, template");
-    const all = [...document.body.querySelectorAll("*")].filter((el) => !exempt(el) && visible(el));
+    const all = [...document.querySelector(root).querySelectorAll("*")].filter(
+      (el) => !exempt(el) && visible(el)
+    );
     const results = [];
 
     for (const el of all) {
@@ -143,7 +145,7 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
     }
     await settle();
     return results;
-  })()
+  })
   """
 
   @pages ["/", "/settings", "/fixtures/core?flashes"]
@@ -156,6 +158,31 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
     |> assert_has("[data-phx-main].phx-connected")
     |> choose_theme("light")
     |> assert_pages_contrast(@light)
+  end
+
+  test "the open palette's text, icon and focus ring meet WCAG 2.2 AA contrast in both themes",
+       %{conn: conn} do
+    conn
+    |> visit(~p"/")
+    |> assert_has("[data-phx-main].phx-connected")
+    |> open_palette()
+    |> assert_contrast("the palette", @dark, ~w(focus icon text), "#palette-dialog")
+    |> Playwright.type("#palette-input", "no such entry")
+    |> assert_has("#palette-empty", text: "No matches")
+    |> assert_contrast("the palette with no match", @dark, ~w(focus icon text), "#palette-dialog")
+    |> Playwright.press("#palette-input", "ControlOrMeta+k")
+    |> refute_has("#palette-dialog")
+    |> choose_theme("light")
+    |> open_palette()
+    |> assert_contrast("the palette", @light, ~w(focus icon text), "#palette-dialog")
+    |> Playwright.type("#palette-input", "no such entry")
+    |> assert_has("#palette-empty", text: "No matches")
+    |> assert_contrast(
+      "the palette with no match",
+      @light,
+      ~w(focus icon text),
+      "#palette-dialog"
+    )
   end
 
   @not_found "Failed to load resource: the server responded with a status of 404 (Not Found)"
@@ -188,10 +215,10 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
     |> assert_contrast("/no-such-page", theme, ~w(focus text))
   end
 
-  defp assert_contrast(conn, page, theme, expected_kinds) do
+  defp assert_contrast(conn, page, theme, expected_kinds, root \\ "body") do
     conn
     |> assert_has("html[data-theme=#{theme}]")
-    |> Playwright.evaluate(@measure_page, fn measured ->
+    |> Playwright.evaluate("#{@measure_page}(#{JSON.encode!(root)})", fn measured ->
       kinds = measured |> Enum.map(&(&1["what"] |> String.split(" ") |> hd())) |> Enum.uniq()
 
       failures =

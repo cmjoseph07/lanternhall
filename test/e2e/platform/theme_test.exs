@@ -79,6 +79,42 @@ defmodule LanternhallWeb.E2E.Platform.ThemeTest do
     |> assert_first_frame(@dark)
   end
 
+  test "the palette switches to light, which survives reload with no dark frame, and back to dark",
+       %{conn: conn} do
+    conn
+    |> visit(~p"/")
+    |> assert_has("[data-phx-main].phx-connected")
+    |> open_palette()
+    |> type_into_focus("light")
+    |> Playwright.press("body", "Enter")
+    |> assert_has("html[data-theme=#{@light}]")
+    |> refute_has("#palette-dialog")
+    |> assert_pressed("light")
+    |> visit(~p"/")
+    |> assert_first_frame(@light)
+    |> assert_has("[data-phx-main].phx-connected")
+    |> assert_pressed("light")
+    |> open_palette()
+    |> type_into_focus("dark")
+    |> Playwright.press("body", "Enter")
+    |> assert_has("html[data-theme=#{@dark}]")
+    |> assert_pressed("dark")
+    |> visit(~p"/")
+    |> assert_first_frame(@dark)
+  end
+
+  test "the palette's system entry follows the operating system's color scheme",
+       %{conn: conn} do
+    conn
+    |> visit(~p"/")
+    |> assert_has("[data-phx-main].phx-connected")
+    |> open_palette()
+    |> type_into_focus("system")
+    |> Playwright.press("body", "Enter")
+    |> assert_has("html[data-theme=#{@light}]")
+    |> assert_pressed("system")
+  end
+
   test "system follows the operating system's color scheme and survives reload",
        %{conn: conn} do
     conn
