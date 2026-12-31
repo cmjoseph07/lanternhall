@@ -32,6 +32,16 @@ defmodule Lanternhall.DataLayerTest do
     assert List.flatten(rows) == @tables_of_a_library
   end
 
+  test "the call log has an index on the host, by which its page lists and filters" do
+    %{rows: rows} =
+      Repo.query!("""
+      SELECT indexes.name, columns.name
+      FROM pragma_index_list('call_log') AS indexes, pragma_index_info(indexes.name) AS columns
+      """)
+
+    assert rows == [["call_log_host_index", "host"]]
+  end
+
   defp schema?(module) do
     Code.ensure_loaded?(module) and function_exported?(module, :__schema__, 1)
   end

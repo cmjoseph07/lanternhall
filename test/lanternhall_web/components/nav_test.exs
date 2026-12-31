@@ -24,6 +24,66 @@ defmodule LanternhallWeb.NavTest do
     end
   end
 
+  defp marks(pages, current_path) do
+    links =
+      (&Nav.nav/1)
+      |> render_component(pages: pages, current_path: current_path)
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("#nav a[aria-current]")
+
+    for link <- links do
+      {link |> LazyHTML.text() |> String.split() |> hd(),
+       LazyHTML.attribute(link, "aria-current")}
+    end
+  end
+
+  describe "the current page" do
+    @landing %{label: "Landing", path: "/", position: 10, icon: "hero-home"}
+    @page_1 %{label: "Page 1", path: "/page-1", position: 20, icon: "hero-home"}
+    @pages [@landing, @page_1, @settings]
+
+    test "is the page whose path the URL names" do
+      assert marks(@pages, "/page-1") == [{"Page", ["page"]}]
+      assert marks(@pages, "/") == [{"Landing", ["page"]}]
+    end
+
+    test "is marked on a path with a trailing slash too" do
+      assert marks(@pages, "/page-1/") == [{"Page", ["page"]}]
+    end
+
+    test "is a page below a nav page, which is then marked as current, and not as the page" do
+      assert marks(@pages, "/page-1/items/7") == [{"Page", ["true"]}]
+    end
+
+    test "is none of the nav pages on a path that only starts with the letters of one" do
+      assert marks(@pages, "/page-10") == []
+      assert marks(@pages, "/elsewhere") == []
+    end
+  end
+
+  describe "the Settings sub-nav" do
+    test "is shown on Settings, where Install is the current page" do
+      assert marks([@settings], "/settings") == [{"Settings", ["page"]}, {"Install", ["page"]}]
+    end
+
+    test "is shown on Settings with a trailing slash" do
+      assert marks([@settings], "/settings/") == [{"Settings", ["page"]}, {"Install", ["page"]}]
+    end
+
+    test "is shown on a sub-page, which is the current page, with Settings marked as current" do
+      assert marks([@settings], "/settings/call-log") ==
+               [{"Settings", ["true"]}, {"Call", ["page"]}]
+
+      assert marks([@settings], "/settings/call-log/") ==
+               [{"Settings", ["true"]}, {"Call", ["page"]}]
+    end
+
+    test "is not shown outside Settings" do
+      assert marks([page(1), @settings], "/page-1") == [{"Page", ["page"]}]
+      assert marks([page(1), @settings], "/settings-old") == []
+    end
+  end
+
   test "gives 1 to 9 to the first nine pages, and no key to a page past the ninth" do
     assert entries(Enum.map(1..11, &page/1)) ==
              for(n <- 1..9, do: {["/page-#{n}"], ["#{n}"], "#{n}"}) ++

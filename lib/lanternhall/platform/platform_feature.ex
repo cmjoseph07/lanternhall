@@ -2,6 +2,7 @@ defmodule Lanternhall.Platform.PlatformFeature do
   @moduledoc false
   @behaviour Lanternhall.Platform.Feature
 
+  alias Lanternhall.Platform.CallLog.PruneWorker
   alias Lanternhall.Platform.Palette.Entry
 
   @impl true
@@ -17,6 +18,9 @@ defmodule Lanternhall.Platform.PlatformFeature do
   def config_keys, do: []
 
   @impl true
+  def cron(_config), do: [{"15 3 * * *", PruneWorker}]
+
+  @impl true
   def nav_pages do
     [
       %{label: "Landing", path: "/", position: 10, icon: "hero-home"},
@@ -26,13 +30,24 @@ defmodule Lanternhall.Platform.PlatformFeature do
 
   @impl true
   def palette_entries do
-    for choice <- ~w(dark light system) do
+    themes =
+      for choice <- ~w(dark light system) do
+        %Entry{
+          id: "theme-#{choice}",
+          label: "Theme: #{choice}",
+          group: "Theme",
+          action: {:event, :platform, "theme-#{choice}"}
+        }
+      end
+
+    [
       %Entry{
-        id: "theme-#{choice}",
-        label: "Theme: #{choice}",
-        group: "Theme",
-        action: {:event, :platform, "theme-#{choice}"}
+        id: "call-log",
+        label: "Call log",
+        group: "Settings",
+        action: {:navigate, "/settings/call-log"}
       }
-    end
+      | themes
+    ]
   end
 end

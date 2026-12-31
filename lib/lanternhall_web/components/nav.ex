@@ -35,30 +35,30 @@ defmodule LanternhallWeb.Nav do
         <li :for={{key, page} <- @entries}>
           <.link
             navigate={page.path}
-            aria-current={page.path == @current_path && "page"}
+            aria-current={current(page.path, @current_path)}
             aria-keyshortcuts={key}
             class={[
               "group flex items-center gap-2 rounded-field px-2 py-1.5 text-sm",
               "text-base-content/70 hover:bg-base-300 hover:text-base-content",
               "motion-safe:transition-colors",
               "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary",
-              "aria-[current=page]:bg-base-100 aria-[current=page]:font-medium",
-              "aria-[current=page]:text-base-content"
+              "aria-[current]:bg-base-100 aria-[current]:font-medium",
+              "aria-[current]:text-base-content"
             ]}
           >
-            <.icon name={page.icon} class="size-5 shrink-0 group-aria-[current=page]:text-primary" />
+            <.icon name={page.icon} class="size-5 shrink-0 group-aria-[current]:text-primary" />
             <span class="min-w-0 flex-1 truncate">{page.label}</span>
             <kbd :if={key} aria-hidden="true" class="kbd kbd-sm">{key}</kbd>
           </.link>
           <ul
-            :if={settings?(page) and page.path == @current_path}
+            :if={settings?(page) and current(page.path, @current_path)}
             id="settings-nav"
             class="mt-0.5 space-y-0.5"
           >
             <li :for={settings_page <- settings_pages()}>
               <.link
                 navigate={settings_page.path}
-                aria-current={settings_page.path == @current_path && "page"}
+                aria-current={current(settings_page.path, @current_path) == "page" && "page"}
                 class={[
                   "block truncate rounded-field py-1 ps-9 pe-2 text-sm",
                   "text-base-content/70 hover:bg-base-300 hover:text-base-content",
@@ -128,7 +128,25 @@ defmodule LanternhallWeb.Nav do
     entries
   end
 
+  defp current(path, current_path) do
+    own = segments(path)
+    current = segments(current_path)
+
+    cond do
+      own == current -> "page"
+      own != [] and List.starts_with?(current, own) -> "true"
+      true -> nil
+    end
+  end
+
+  defp segments(path), do: String.split(path, "/", trim: true)
+
   defp settings?(page), do: page.path == ~p"/settings"
 
-  defp settings_pages, do: [%{label: "Install", path: ~p"/settings"}]
+  defp settings_pages do
+    [
+      %{label: "Install", path: ~p"/settings"},
+      %{label: "Call log", path: ~p"/settings/call-log"}
+    ]
+  end
 end

@@ -32,6 +32,7 @@ defmodule LanternhallWeb.Layouts do
   attr :flash, :map, required: true
   attr :title, :string, required: true
   attr :current_path, :string, required: true
+  attr :wide, :boolean, default: false
   slot :inner_block, required: true
 
   def app(assigns) do
@@ -43,7 +44,7 @@ defmodule LanternhallWeb.Layouts do
       </.top_bar>
       <Nav.nav pages={Features.nav_pages()} current_path={@current_path} />
       <main class="min-w-0 p-6">
-        <div class="max-w-3xl space-y-4">
+        <div class={["space-y-4", if(@wide, do: "max-w-6xl", else: "max-w-3xl")]}>
           {render_slot(@inner_block)}
         </div>
       </main>

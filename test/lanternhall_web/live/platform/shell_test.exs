@@ -33,6 +33,13 @@ defmodule LanternhallWeb.Platform.ShellTest do
       refute has_element?(view, ~s|#nav a[href="/fixtures/personal"]|)
     end
 
+    test "marks a nav page as current, and not as the page, on a page below it", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/fixtures/core/fields")
+
+      assert has_element?(view, ~s|#nav a[href="/fixtures/core"][aria-current=true]|)
+      refute has_element?(view, ~s|#nav a[href="/"][aria-current]|)
+    end
+
     test "marks the page the URL names as the current one", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/fixtures/core")
 
@@ -95,6 +102,32 @@ defmodule LanternhallWeb.Platform.ShellTest do
                ~s|#nav a[href="/settings"] + ul#settings-nav a[href="/settings"][aria-current=page]|,
                "Install"
              )
+    end
+
+    test "lists Install and then Call log", %{conn: conn} do
+      {:ok, view, _html} = live(conn, ~p"/settings")
+
+      assert has_element?(
+               view,
+               ~s|#settings-nav > li:nth-child(1) > a[href="/settings"]|,
+               "Install"
+             )
+
+      assert has_element?(
+               view,
+               ~s|#settings-nav > li:nth-child(2) > a[href="/settings/call-log"]|,
+               "Call log"
+             )
+
+      refute has_element?(view, "#settings-nav > li:nth-child(3)")
+    end
+
+    test "is shown, with Settings and Install marked, on a URL with a trailing slash",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/settings/")
+
+      assert has_element?(view, ~s|#nav > ul > li > a[href="/settings"][aria-current=page]|)
+      assert has_element?(view, ~s|#settings-nav a[href="/settings"][aria-current=page]|)
     end
 
     test "is not shown on a page outside Settings", %{conn: conn} do

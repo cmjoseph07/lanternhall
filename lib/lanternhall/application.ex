@@ -31,7 +31,7 @@ defmodule Lanternhall.Application do
   defp oban_options(config) do
     :lanternhall
     |> Application.fetch_env!(Oban)
-    |> Keyword.put(:cron, crontab: Features.cron(config))
+    |> Keyword.put(:cron, crontab: Features.cron(config), timezone: config.time_zone)
   end
 
   defp skip_migrations? do

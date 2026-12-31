@@ -24,9 +24,12 @@ config :lanternhall, Lanternhall.Repo,
   journal_mode: :wal,
   busy_timeout: 2000
 
+config :elixir, :time_zone_database, Tz.TimeZoneDatabase
+
 config :lanternhall, Oban,
   engine: Oban.Engines.Lite,
   repo: Lanternhall.Repo,
+  queues: [default: 1],
   pruner: Oban.Pruner,
   lifeline: Oban.Lifeline
 

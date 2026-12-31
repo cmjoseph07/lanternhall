@@ -11,6 +11,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
     "Landing",
     "Fixture core",
     "Settings",
+    "Call log",
     "Theme: dark",
     "Theme: light",
     "Theme: system",
@@ -91,8 +92,9 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
       toggle(palette)
 
       assert has_element?(palette, option(0), "Pages")
-      assert has_element?(palette, option(3), "Theme")
-      assert has_element?(palette, option(6), "Fixtures")
+      assert has_element?(palette, option(3), "Settings")
+      assert has_element?(palette, option(4), "Theme")
+      assert has_element?(palette, option(7), "Fixtures")
     end
 
     test "closes the open dialog", %{palette: palette} do
@@ -182,6 +184,16 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
       assert_active(palette, 0)
     end
 
+    test "finds Call log, a page that the nav lists under Settings, and Enter opens it",
+         %{view: view, palette: palette} do
+      type(palette, "call")
+
+      assert_listed(palette, ["Call log"])
+
+      enter(palette)
+      assert_redirect(view, ~p"/settings/call-log")
+    end
+
     test "finds an entry by a keyword", %{palette: palette} do
       type(palette, "inputs")
 
@@ -247,7 +259,8 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
     test "keeps the entry the arrows moved to active, wherever it lands", %{palette: palette} do
       type(palette, "l")
       render_hook(palette, "next")
-      assert has_element?(palette, option(1, "[aria-selected=true]"), "Theme: light")
+      render_hook(palette, "next")
+      assert has_element?(palette, option(2, "[aria-selected=true]"), "Theme: light")
 
       pause(palette)
 
@@ -256,12 +269,13 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
         "Landing",
         "Lantern",
         "Oak lab",
+        "Call log",
         "Theme: light",
         "Flagpole",
         "Fixture fields"
       ])
 
-      assert_active(palette, 4)
+      assert_active(palette, 5)
     end
 
     test "makes the first entry active when the one the arrows moved to is gone",
@@ -269,12 +283,14 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
       type(palette, "la")
       pause(palette)
       type(palette, "lg")
-      assert_listed(palette, ["Landing", "Flagpole", "Theme: light"])
+      assert_listed(palette, ["Landing", "Call log", "Flagpole", "Theme: light"])
       render_hook(palette, "next")
+      render_hook(palette, "next")
+      assert has_element?(palette, option(2, "[aria-selected=true]"), "Flagpole")
 
       pause(palette)
 
-      assert_listed(palette, ["Landing", "Theme: light"])
+      assert_listed(palette, ["Landing", "Call log", "Theme: light"])
       assert_active(palette, 0)
     end
 
@@ -372,7 +388,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
     test "stop at the last entry", %{palette: palette} do
       for _ <- 1..10, do: render_hook(palette, "next")
 
-      assert_active(palette, 6)
+      assert_active(palette, 7)
     end
 
     test "leave a list with no match as it is", %{palette: palette} do
@@ -435,7 +451,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
       assert_redirect(view, ~p"/settings")
     end
 
-    for position <- [7, -1, "0", 1.5, nil] do
+    for position <- [8, -1, "0", 1.5, nil] do
       test "on place #{inspect(position)}, which the list does not hold, runs nothing",
            %{palette: palette} do
         render_hook(palette, "run", %{"position" => unquote(position)})

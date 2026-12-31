@@ -12,6 +12,7 @@ defmodule Lanternhall.Platform.FeaturesTest do
     Worker
   }
 
+  alias Lanternhall.Platform.CallLog.PruneWorker
   alias Lanternhall.Platform.{Config, Features, PlatformFeature}
   alias Lanternhall.Platform.Palette.Entry
   alias Phoenix.LiveView
@@ -471,6 +472,7 @@ defmodule Lanternhall.Platform.FeaturesTest do
   describe "palette_entries/0" do
     test "lists the enabled features' entries in registry order" do
       assert Enum.map(Features.palette_entries(), &{&1.group, &1.label, &1.action}) == [
+               {"Settings", "Call log", {:navigate, "/settings/call-log"}},
                {"Theme", "Theme: dark", {:event, :platform, "theme-dark"}},
                {"Theme", "Theme: light", {:event, :platform, "theme-light"}},
                {"Theme", "Theme: system", {:event, :platform, "theme-system"}},
@@ -522,14 +524,19 @@ defmodule Lanternhall.Platform.FeaturesTest do
     test "lists the cron entries of the enabled features, each given the validated config" do
       config = config([PlatformFeature, Core], %{fixture_level: 3})
 
-      assert Features.cron(config) == [{"@daily", Worker, args: %{level: 3}}]
+      assert Features.cron(config) == [
+               {"15 3 * * *", PruneWorker},
+               {"@daily", Worker, args: %{level: 3}}
+             ]
     end
 
     test "leaves out the entries of a feature the install leaves disabled" do
       [entry] = Integration.cron(Config.get())
 
       refute entry in Features.cron(Config.get())
-      assert [{"@daily", Worker, _options}] = Features.cron(Config.get())
+
+      assert [{"15 3 * * *", PruneWorker}, {"@daily", Worker, _options}] =
+               Features.cron(Config.get())
     end
   end
 

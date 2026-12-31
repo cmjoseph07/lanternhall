@@ -4,6 +4,7 @@ defmodule Lanternhall.ApplicationTest do
   alias Ecto.Adapters.SQLite3
   alias Exqlite.Sqlite3, as: Driver
   alias Lanternhall.Fixtures.Features.Worker
+  alias Lanternhall.Platform.CallLog.PruneWorker
   alias Lanternhall.Platform.Uptime
 
   @moduletag :tmp_dir
@@ -34,8 +35,32 @@ defmodule Lanternhall.ApplicationTest do
 
     assert oban.engine == Oban.Engines.Lite
     assert oban.repo == Lanternhall.Repo
-    assert services[Oban.Cron][:crontab] == [{"@daily", Worker, args: %{level: 1}}]
+
+    assert services[Oban.Cron][:crontab] == [
+             {"15 3 * * *", PruneWorker},
+             {"@daily", Worker, args: %{level: 1}}
+           ]
+
     assert Enum.sort(Map.keys(services)) == [Oban.Cron, Oban.Lifeline, Oban.Pruner]
+  end
+
+  test "booted from a release, Oban reads the cron entries in the time zone of the install",
+       %{tmp_dir: tmp_dir} do
+    peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}], [{Oban, testing: :disabled}])
+
+    oban = :peer.call(peer, Oban, :config, [])
+    install = :peer.call(peer, Lanternhall.Platform.Config, :get, [])
+
+    assert install.time_zone == "America/New_York"
+    assert Map.new(oban.plugins)[Oban.Cron][:timezone] == "America/New_York"
+  end
+
+  test "booted from a release, Oban runs the jobs of the default queue one at a time",
+       %{tmp_dir: tmp_dir} do
+    peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}], [{Oban, testing: :disabled}])
+
+    assert :peer.call(peer, Oban, :config, []).queues == [default: [limit: 1]]
+    assert %{limit: 1, paused: false} = :peer.call(peer, Oban, :check_queue, [[queue: :default]])
   end
 
   test "boot marks the uptime's start on the wall clock", %{tmp_dir: tmp_dir} do
