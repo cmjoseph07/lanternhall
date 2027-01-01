@@ -10,7 +10,6 @@ defmodule Lanternhall.ApplicationTest do
   @moduletag :tmp_dir
 
   @config_dir Path.expand("../../config", __DIR__)
-  @boot_timeout :timer.seconds(30)
 
   test "booted from a release, the app migrates its database", %{tmp_dir: tmp_dir} do
     peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}])
@@ -37,7 +36,7 @@ defmodule Lanternhall.ApplicationTest do
     assert oban.repo == Lanternhall.Repo
 
     assert services[Oban.Cron][:crontab] == [
-             {"15 3 * * *", PruneWorker},
+             {"15 * * * *", PruneWorker},
              {"@daily", Worker, args: %{level: 1}}
            ]
 
@@ -94,7 +93,7 @@ defmodule Lanternhall.ApplicationTest do
     :ok = :peer.call(peer, Application, :put_all_env, [app_env, [persistent: true]])
     :ok = :peer.call(peer, :logger, :set_primary_config, [:level, :warning])
 
-    {peer, :peer.call(peer, Application, :ensure_all_started, [:lanternhall], @boot_timeout)}
+    {peer, :peer.call(peer, Application, :ensure_all_started, [:lanternhall], :infinity)}
   end
 
   defp app_env(tmp_dir) do

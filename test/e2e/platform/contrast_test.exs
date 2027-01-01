@@ -1,6 +1,7 @@
 defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   use LanternhallWeb.E2ECase
 
+  alias Lanternhall.Platform.CallLog
   alias PhoenixTest.Playwright
 
   @dark "lanternhall-dark"
@@ -148,10 +149,32 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   })
   """
 
-  @pages ["/", "/settings", "/fixtures/core?flashes"]
+  @pages ["/", "/settings", "/settings/call-log", "/fixtures/core?flashes"]
 
   test "every rendered text, icon and focus ring meets WCAG 2.2 AA contrast in both themes",
        %{conn: conn} do
+    for {status, outcome} <- [
+          {200, :ok},
+          {500, :http_error},
+          {nil, :transport_error},
+          {nil, :blocked}
+        ] do
+      CallLog.record(
+        %{
+          feature: "fixture_core",
+          method: "GET",
+          host: "api.fixture-core.test",
+          path: "/items",
+          status: status,
+          outcome: outcome,
+          duration_ms: 12,
+          request_bytes: 0,
+          response_bytes: 34
+        },
+        DateTime.utc_now()
+      )
+    end
+
     conn
     |> assert_pages_contrast(@dark)
     |> visit(~p"/")

@@ -32,5 +32,6 @@ defmodule LanternhallWeb.E2E.Platform.SessionCookieTest do
     |> Playwright.evaluate(@reconnect, &assert(&1 == "refused"))
     |> assert_has("#client-error")
     |> Playwright.evaluate("window.__doc", &assert(&1 == 1))
+    |> Playwright.evaluate("void window.liveSocket.disconnect()")
   end
 end

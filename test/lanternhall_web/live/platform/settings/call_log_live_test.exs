@@ -101,6 +101,20 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
                  "200 12 ms 1.2 kB 1.5 MB"
     end
 
+    test "names its columns in the order of their cells", %{conn: conn} do
+      record()
+
+      headings =
+        conn
+        |> open()
+        |> render()
+        |> LazyHTML.from_fragment()
+        |> LazyHTML.query("#call-log thead th")
+        |> Enum.map(&LazyHTML.text/1)
+
+      assert headings == ["Time", "Call", "Outcome", "Took", "Sent", "Received"]
+    end
+
     test "shows the time in the zone of the install, in winter and in summer", %{conn: conn} do
       winter = record(%{}, @winter)
       summer = record(%{}, @summer)
@@ -164,6 +178,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       view = open(conn)
 
       assert has_element?(view, "#call-log-empty", "No outbound calls in the last 30 days.")
+      refute has_element?(view, "#call-log-empty", "No call passes these filters.")
       refute has_element?(view, "#call-log")
       refute has_element?(view, "#call-log-clear")
     end
@@ -213,6 +228,13 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
              ]
     end
 
+    test "are named by their labels", %{conn: conn} do
+      view = open(conn)
+
+      assert has_element?(view, "label[for=call-log-filter-host]", "Host")
+      assert has_element?(view, "label[for=call-log-filter-outcome]", "Outcome")
+    end
+
     test "start on all hosts and all outcomes", %{conn: conn} = context do
       view = open(conn)
 
@@ -254,10 +276,12 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
     end
 
     test "all hosts and all outcomes again leave the URL with no parameter", %{conn: conn} do
-      view = open(conn, ~p"/settings/call-log?host=evil.test&outcome=blocked")
+      view = open(conn)
 
+      choose(view, %{host: "evil.test", outcome: "blocked"})
       choose(view, %{})
 
+      assert_patch(view, ~p"/settings/call-log?host=evil.test&outcome=blocked")
       assert_patch(view, ~p"/settings/call-log")
       assert length(listed(view)) == 3
     end
@@ -286,6 +310,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       view = open(conn, ~p"/settings/call-log?host=evil.test&outcome=ok")
 
       assert has_element?(view, "#call-log-empty", "No call passes these filters.")
+      refute has_element?(view, "#call-log-empty", "No outbound calls in the last 30 days.")
       refute has_element?(view, "#call-log")
 
       view |> element("#call-log-clear") |> render_click()
@@ -349,6 +374,19 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       assert_max_queries(2, fn -> choose(view, %{host: "evil.test", outcome: "blocked"}) end)
 
       assert length(listed(view)) == 30
+    end
+
+    test "is no query for the filters that the URL has already, which a reconnect sends again",
+         %{conn: conn} do
+      for {path, filter} <- [
+            {~p"/settings/call-log", %{}},
+            {~p"/settings/call-log?host=evil.test&outcome=blocked",
+             %{host: "evil.test", outcome: "blocked"}}
+          ] do
+        view = open(conn, path)
+
+        assert_max_queries(0, fn -> choose(view, filter) end)
+      end
     end
 
     test "is 2 queries for a patch to another URL", %{conn: conn} do

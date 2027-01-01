@@ -22,6 +22,7 @@ defmodule Lanternhall.Platform.CallLog.Entry do
           inserted_at: DateTime.t() | nil
         }
 
+  @text_limit 2_000
   @optional [:status, :origin]
   @required [
     :feature,
@@ -51,7 +52,17 @@ defmodule Lanternhall.Platform.CallLog.Entry do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(entry, call) do
     entry
-    |> cast(call, @required ++ @optional)
+    |> cast(call, @required ++ @optional, empty_values: [])
     |> validate_required(@required)
+    |> limit_text()
   end
+
+  defp limit_text(changeset) do
+    for field <- __schema__(:fields), __schema__(:type, field) == :string, reduce: changeset do
+      changeset -> update_change(changeset, field, &valid_start/1)
+    end
+  end
+
+  defp valid_start(text),
+    do: text |> String.replace_invalid() |> String.byte_slice(0, @text_limit)
 end

@@ -5,6 +5,18 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
   alias Lanternhall.Platform.HTTP
   alias PhoenixTest.Playwright
 
+  @call %{
+    feature: "fixture_core",
+    method: "GET",
+    host: "api.fixture-core.test",
+    path: "/items",
+    status: 200,
+    outcome: :ok,
+    duration_ms: 12,
+    request_bytes: 0,
+    response_bytes: 34
+  }
+
   defp open(conn, path) do
     conn
     |> visit(path)
@@ -66,6 +78,10 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
       |> open(~p"/settings/call-log")
       |> assert_has(~s|#nav > ul > li > a[href="/settings"][aria-current=true]|)
       |> assert_has(~s|#settings-nav a[href="/settings/call-log"][aria-current=page]|)
+      |> Playwright.evaluate(
+        ~s|["/settings", "/"].map((path) => getComputedStyle(document.querySelector(`#nav > ul > li > a[href="${path}"]`)).backgroundColor)|,
+        fn [settings, landing] -> refute settings == landing end
+      )
     end
 
     test "a filter chosen by keyboard goes into the URL, and browser back takes it out of the URL, the field and the rows",
@@ -90,23 +106,81 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
       |> assert_chosen("", "blocked")
       |> assert_focus("call-log-filter-host")
       |> Playwright.evaluate("history.back()")
-      |> assert_path(~p"/settings/call-log")
+      |> assert_path(~p"/settings/call-log", query_params: %{})
       |> assert_has("#call-log-rows tr", count: 3)
       |> assert_chosen("", "")
+    end
+
+    test "gives every outcome but ok a background that marks it", %{conn: conn} do
+      for {status, outcome} <- [{500, :http_error}, {nil, :transport_error}] do
+        CallLog.record(%{@call | status: status, outcome: outcome}, DateTime.utc_now())
+      end
+
+      conn
+      |> open(~p"/settings/call-log")
+      |> assert_has("#call-log-rows tr", count: 5)
+      |> Playwright.evaluate(
+        ~s|["ok", "http_error", "transport_error", "blocked"].map((outcome) => getComputedStyle(document.querySelector(`#call-log-rows [data-outcome=${outcome}]`)).backgroundColor)|,
+        fn [ok | marked] ->
+          assert ok == "rgba(0, 0, 0, 0)"
+          refute ok in marked
+        end
+      )
+    end
+  end
+
+  describe "the Call log after the page reconnects" do
+    setup :make_calls
+
+    defp disconnect(conn) do
+      conn
+      |> Playwright.evaluate("void window.liveSocket.disconnect()")
+      |> assert_has("[data-phx-main].phx-client-error")
+    end
+
+    defp connect(conn) do
+      conn
+      |> Playwright.evaluate("void window.liveSocket.connect()")
+      |> assert_has("[data-phx-main].phx-connected")
+    end
+
+    test "adds no step to the history: back leaves a filter chosen after it, then the page",
+         %{conn: conn} do
+      conn
+      |> open(~p"/settings")
+      |> Playwright.click(~s|#settings-nav a[href="/settings/call-log"]|)
+      |> assert_path(~p"/settings/call-log")
+      |> assert_has("#call-log-rows tr", count: 3)
+      |> disconnect()
+      |> connect()
+      |> choose_by_keyboard("call-log-filter-outcome", "b")
+      |> assert_path(~p"/settings/call-log", query_params: %{outcome: "blocked"})
+      |> assert_has("#call-log-rows tr", count: 2)
+      |> Playwright.evaluate("history.back()")
+      |> assert_path(~p"/settings/call-log", query_params: %{})
+      |> assert_has("#call-log-rows tr", count: 3)
+      |> assert_chosen("", "")
+      |> Playwright.evaluate("history.back()")
+      |> assert_path(~p"/settings")
+    end
+
+    test "applies a filter that was chosen while it was disconnected", %{conn: conn} do
+      conn
+      |> open(~p"/settings/call-log")
+      |> disconnect()
+      |> choose_by_keyboard("call-log-filter-outcome", "b")
+      |> connect()
+      |> assert_path(~p"/settings/call-log", query_params: %{outcome: "blocked"})
+      |> assert_has("#call-log-rows tr", count: 2)
+      |> assert_chosen("", "blocked")
     end
   end
 
   describe "the layout of the Call log" do
     @long_call %{
-      feature: "fixture_core",
-      method: "GET",
-      host: "api.example.test",
-      path: "/" <> String.duplicate("a/path/with/no/place/that/a/browser/breaks/a/line/at/", 4),
-      status: 200,
-      outcome: :ok,
-      duration_ms: 12,
-      request_bytes: 0,
-      response_bytes: 34
+      @call
+      | host: "api.example.test",
+        path: "/" <> String.duplicate("a/path/with/no/place/that/a/browser/breaks/a/line/at/", 4)
     }
 
     @boxes """

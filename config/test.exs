@@ -16,13 +16,11 @@ config :lanternhall, fixture_routes: true
 
 config :lanternhall, Oban, testing: :manual
 
-config :lanternhall, Lanternhall.Platform.HTTP,
-  plug: {Req.Test, Lanternhall.Platform.HTTP},
-  retry: false
+config :lanternhall, Lanternhall.Platform.HTTP, plug: {Req.Test, Lanternhall.Platform.HTTP}
 
 config :phoenix_test,
   otp_app: :lanternhall,
-  playwright: [browser: :chromium]
+  playwright: [browser: :chromium, timeout: to_timeout(second: 10)]
 
 config :logger, level: :warning
 

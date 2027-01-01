@@ -18,7 +18,7 @@ defmodule Lanternhall.Platform.PlatformFeature do
   def config_keys, do: []
 
   @impl true
-  def cron(_config), do: [{"15 3 * * *", PruneWorker}]
+  def cron(_config), do: [{"15 * * * *", PruneWorker}]
 
   @impl true
   def nav_pages do

@@ -509,7 +509,9 @@ defmodule Lanternhall.Platform.FeaturesTest do
       assert Features.allowed_hosts() == [
                "api.fixture-core.test",
                "api.fixture-core.test:8443",
-               "localhost:4010"
+               "localhost:4010",
+               "127.0.0.1:4010",
+               "localhost:#{LanternhallWeb.Endpoint.config(:http)[:port]}"
              ]
     end
 
@@ -525,7 +527,7 @@ defmodule Lanternhall.Platform.FeaturesTest do
       config = config([PlatformFeature, Core], %{fixture_level: 3})
 
       assert Features.cron(config) == [
-               {"15 3 * * *", PruneWorker},
+               {"15 * * * *", PruneWorker},
                {"@daily", Worker, args: %{level: 3}}
              ]
     end
@@ -535,7 +537,7 @@ defmodule Lanternhall.Platform.FeaturesTest do
 
       refute entry in Features.cron(Config.get())
 
-      assert [{"15 3 * * *", PruneWorker}, {"@daily", Worker, _options}] =
+      assert [{_schedule, PruneWorker}, {"@daily", Worker, _options}] =
                Features.cron(Config.get())
     end
   end

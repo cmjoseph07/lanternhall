@@ -4,18 +4,30 @@ defmodule Lanternhall.Platform.HTTP do
   alias Lanternhall.Platform.{CallLog, Feature, Features}
   alias Lanternhall.Platform.HTTP.DisallowedHost
 
+  @req_options [:method, :url, :base_url, :params, :headers, :auth, :body, :json]
   @always_hidden_headers ["authorization", "cookie"]
 
   @type option ::
-          {:sensitive_path, boolean()} | {:sensitive_headers, [String.t()]} | {atom(), term()}
+          {:method, atom() | String.t()}
+          | {:url, String.t() | URI.t()}
+          | {:base_url, String.t() | URI.t()}
+          | {:params, Enumerable.t()}
+          | {:headers, Enumerable.t()}
+          | {:auth, String.t() | {:basic | :bearer | :digest, String.t()}}
+          | {:body, iodata()}
+          | {:json, term()}
+          | {:sensitive_path, boolean()}
+          | {:sensitive_headers, [String.t() | atom()]}
 
   @typep call :: %{feature: String.t(), origin: String.t() | nil, sensitive_path?: boolean()}
-  @typep hidden_headers :: [{String.t(), String.t()}]
+  @typep headers :: %{optional(String.t()) => [String.t()]}
+  @typep hidden_names :: MapSet.t(String.t())
 
   @spec request(Feature.id(), [option()]) :: {:ok, Req.Response.t()} | {:error, Exception.t()}
   def request(feature, options) do
     {sensitive_path?, options} = Keyword.pop(options, :sensitive_path, false)
     {sensitive_headers, options} = Keyword.pop(options, :sensitive_headers, [])
+    hidden_names = MapSet.new(@always_hidden_headers ++ sensitive_headers, &spelling/1)
 
     call = %{
       feature: Atom.to_string(feature),
@@ -24,28 +36,52 @@ defmodule Lanternhall.Platform.HTTP do
     }
 
     {request, hidden} =
-      :lanternhall
-      |> Application.get_env(__MODULE__, [])
-      |> Keyword.merge(options)
-      |> Keyword.put(:redirect, false)
+      options
+      |> refuse_other_options()
+      |> Keyword.merge(redirect: false, retry: false)
+      |> Keyword.merge(Application.get_env(:lanternhall, __MODULE__, []))
       |> Req.new()
-      |> take_headers(@always_hidden_headers ++ sensitive_headers)
+      |> Map.update!(:method, &(&1 |> to_string() |> String.upcase()))
+      |> take_headers(hidden_names)
 
     request
     |> Req.Request.append_request_steps(
       refuse_disallowed_host: &refuse_disallowed_host(&1, call),
       start_attempt: &start_attempt(&1, hidden)
     )
-    |> Req.Request.prepend_response_steps(record_attempt: &record_attempt(&1, call, hidden))
-    |> Req.Request.prepend_error_steps(record_attempt: &record_attempt(&1, call, hidden))
+    |> Req.Request.prepend_response_steps(record_attempt: &record_attempt(&1, call, hidden_names))
+    |> Req.Request.prepend_error_steps(
+      record_attempt: &record_attempt(&1, call, hidden_names),
+      strip_data: fn {request, error} -> {request, without_data(error)} end
+    )
     |> Req.request()
+  rescue
+    Jason.EncodeError ->
+      {:error, %RuntimeError{message: "encoding the request body as JSON failed"}}
   end
 
-  @spec take_headers(Req.Request.t(), [String.t()]) :: {Req.Request.t(), hidden_headers()}
-  defp take_headers(request, names) do
-    hidden = for name <- names, value <- Req.Request.get_header(request, name), do: {name, value}
+  @spec refuse_other_options([option()]) :: [option()]
+  defp refuse_other_options(options) do
+    case Keyword.drop(options, @req_options) do
+      [] ->
+        options
 
-    {Enum.reduce(names, request, &Req.Request.delete_header(&2, &1)), hidden}
+      others ->
+        raise ArgumentError,
+              "#{inspect(__MODULE__)} takes no option #{inspect(Keyword.keys(others))}"
+    end
+  end
+
+  @spec take_headers(Req.Request.t(), hidden_names()) :: {Req.Request.t(), headers()}
+  defp take_headers(request, hidden_names) do
+    {hidden, shown} =
+      Map.split_with(request.headers, fn {name, _values} -> spelling(name) in hidden_names end)
+
+    {%{request | headers: shown}, hidden}
+  end
+
+  defp spelling(name) do
+    name |> to_string() |> String.downcase(:ascii) |> String.replace("_", "-")
   end
 
   @spec refuse_disallowed_host(Req.Request.t(), call()) ::
@@ -72,25 +108,25 @@ defmodule Lanternhall.Platform.HTTP do
   end
 
   defp authority(%URI{host: host, port: port}) do
-    host = String.downcase(host || "")
+    host = (host || "") |> String.replace_invalid() |> String.downcase(:ascii)
 
-    if port == 443, do: host, else: "#{host}:#{port}"
+    if port == 443 and host != "", do: host, else: "#{host}:#{port}"
   end
 
-  @spec start_attempt(Req.Request.t(), hidden_headers()) :: Req.Request.t()
+  @spec start_attempt(Req.Request.t(), headers()) :: Req.Request.t()
   defp start_attempt(request, hidden) do
     request
-    |> Req.Request.put_headers(hidden)
+    |> Map.update!(:headers, &Map.merge(&1, hidden))
     |> Req.Request.put_private(:lanternhall_attempt, %{
       started_at: System.monotonic_time(:millisecond),
       request_bytes: body_bytes(request.body)
     })
   end
 
-  @spec record_attempt({Req.Request.t(), result}, call(), hidden_headers()) ::
+  @spec record_attempt({Req.Request.t(), result}, call(), hidden_names()) ::
           {Req.Request.t(), result}
         when result: Req.Response.t() | Exception.t()
-  defp record_attempt({request, result}, call, hidden) do
+  defp record_attempt({request, result}, call, hidden_names) do
     case Req.Request.get_private(request, :lanternhall_attempt) do
       nil ->
         {request, result}
@@ -105,18 +141,24 @@ defmodule Lanternhall.Platform.HTTP do
           })
         )
 
-        {end_attempt(request, hidden), result}
+        {end_attempt(request, hidden_names), result}
     end
   end
 
-  @spec end_attempt(Req.Request.t(), hidden_headers()) :: Req.Request.t()
-  defp end_attempt(request, hidden) do
-    hidden
-    |> Enum.reduce(request, fn {name, _value}, request ->
-      Req.Request.delete_header(request, name)
-    end)
-    |> Req.Request.put_private(:lanternhall_attempt, nil)
+  @spec end_attempt(Req.Request.t(), hidden_names()) :: Req.Request.t()
+  defp end_attempt(request, hidden_names) do
+    {request, _sent} = take_headers(request, hidden_names)
+
+    Req.Request.put_private(request, :lanternhall_attempt, nil)
   end
+
+  defp without_data(%Req.HTTPError{reason: reason} = error) when is_tuple(reason),
+    do: %{error | reason: elem(reason, 0)}
+
+  defp without_data(%Jason.DecodeError{position: position}),
+    do: %RuntimeError{message: "decoding response body failed at byte #{position}"}
+
+  defp without_data(error), do: error
 
   defp outcome(%Req.Response{status: status, body: body}) do
     %{
@@ -136,7 +178,7 @@ defmodule Lanternhall.Platform.HTTP do
         Map.merge(outcome, %{
           feature: call.feature,
           origin: call.origin,
-          method: request.method |> to_string() |> String.upcase(),
+          method: request.method,
           host: authority(request.url),
           path: if(call.sensitive_path?, do: "[redacted]", else: request.url.path || "/")
         }),
@@ -148,4 +190,5 @@ defmodule Lanternhall.Platform.HTTP do
 
   defp body_bytes(nil), do: 0
   defp body_bytes(body) when is_binary(body) or is_list(body), do: IO.iodata_length(body)
+  defp body_bytes(_stream), do: raise(ArgumentError, "a body is sent whole, not as a stream")
 end

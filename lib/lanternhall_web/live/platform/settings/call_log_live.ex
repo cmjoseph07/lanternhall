@@ -29,9 +29,9 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
     {:noreply,
      socket
      |> assign(
+       filter: filter,
        form: to_form(%{"host" => filter[:host] || "", "outcome" => filter[:outcome] || ""}),
        hosts: Enum.sort(Enum.uniq(List.wrap(filter[:host]) ++ CallLog.hosts())),
-       filtered?: filter != [],
        empty?: entries == [],
        full?: length(entries) == @row_limit
      )
@@ -40,7 +40,10 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
 
   @impl true
   def handle_event("filter", params, socket) do
-    {:noreply, push_patch(socket, to: ~p"/settings/call-log?#{filter(params)}")}
+    case filter(params) do
+      filter when filter == socket.assigns.filter -> {:noreply, socket}
+      filter -> {:noreply, push_patch(socket, to: ~p"/settings/call-log?#{filter}")}
+    end
   end
 
   @impl true
@@ -60,10 +63,10 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
       <.filters form={@form} hosts={@hosts} />
 
       <div :if={@empty?} id="call-log-empty" class="rounded-box bg-base-200 p-6 text-center text-sm">
-        <p :if={not @filtered?}>No outbound calls in the last 30 days.</p>
-        <p :if={@filtered?}>No call passes these filters.</p>
+        <p :if={@filter == []}>No outbound calls in the last 30 days.</p>
+        <p :if={@filter != []}>No call passes these filters.</p>
         <.link
-          :if={@filtered?}
+          :if={@filter != []}
           id="call-log-clear"
           patch={~p"/settings/call-log"}
           class="mt-2 inline-block rounded-field text-primary underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"

@@ -34,6 +34,44 @@ defmodule Lanternhall.Platform.CallLogTest do
       assert [%Entry{status: nil, outcome: :blocked, origin: nil}] = Repo.all(Entry)
     end
 
+    test "stores every text of a call as valid UTF-8" do
+      CallLog.record(
+        %{
+          @call
+          | feature: "fixture\xE9",
+            method: "GET\xE9",
+            host: "evil\xE9.test",
+            path: "/caf\xE9",
+            origin: "oban:\xE9"
+        },
+        @now
+      )
+
+      assert [
+               %Entry{
+                 feature: "fixture\uFFFD",
+                 method: "GET\uFFFD",
+                 host: "evil\uFFFD.test",
+                 path: "/caf\uFFFD",
+                 origin: "oban:\uFFFD"
+               }
+             ] = Repo.all(Entry)
+    end
+
+    test "keeps the first 2,000 bytes of a text, and no half of a character" do
+      for {text, bytes} <- [
+            {String.duplicate("a", 2_000), 2_000},
+            {String.duplicate("a", 2_001), 2_000},
+            {"a" <> String.duplicate("\u0301", 1_000), 1_999},
+            {"a" <> String.duplicate("é", 1_000), 1_999}
+          ] do
+        entry = Repo.reload!(CallLog.record(%{@call | host: text, path: text}, @now))
+
+        assert entry.host == binary_part(text, 0, bytes)
+        assert entry.path == binary_part(text, 0, bytes)
+      end
+    end
+
     test "refuses a call that lacks any other field" do
       for field <- Map.keys(@call) -- [:status, :origin] do
         assert_raise Ecto.InvalidChangesetError, fn ->
@@ -123,6 +161,8 @@ defmodule Lanternhall.Platform.CallLogTest do
 
     test "deletes the calls older than 30 days and keeps the others" do
       for days <- [31, 45, 400], do: CallLog.record(@call, DateTime.add(@now, -days, :day))
+      blocked = %{@call | status: nil, outcome: :blocked, origin: nil}
+      CallLog.record(blocked, DateTime.add(@now, -31, :day))
       recent = for days <- [29, 1, 0], do: CallLog.record(@call, DateTime.add(@now, -days, :day))
 
       assert CallLog.prune(@now) == :ok

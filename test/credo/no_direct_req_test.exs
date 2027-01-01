@@ -3,6 +3,8 @@ Code.require_file("../../credo/no_direct_req.ex", __DIR__)
 defmodule Lanternhall.Credo.NoDirectReqTest do
   use Credo.Test.Case
 
+  import ExUnit.CaptureIO
+
   alias Credo.CLI.Output.Shell
   alias Lanternhall.Credo.NoDirectReq
 
@@ -70,38 +72,46 @@ defmodule Lanternhall.Credo.NoDirectReqTest do
     |> refute_issues()
   end
 
-  @tag :tmp_dir
-  test "the repo's Credo config holds every file to the check, but for the app's client",
-       %{tmp_dir: tmp_dir} do
-    probe = Path.join(tmp_dir, "probe.ex")
+  for path <- [
+        "lib/lanternhall/platform/call_log.ex",
+        "lib/lanternhall_web/router.ex",
+        "test/lanternhall/platform/http_test.exs"
+      ] do
+    test "the repo's Credo config fails the gate on a call of Req in #{path}" do
+      call = """
+      defmodule Lanternhall.Probe do
+        def items, do: Req.get("https://api.fixture-core.test/items")
+      end
+      """
 
-    File.write!(probe, """
-    defmodule Lanternhall.Probe do
-      def items, do: Req.get("https://api.fixture-core.test/items")
+      exec = run_repo_config(["--read-from-stdin", unquote(path)], call)
+
+      assert [%Credo.Issue{check: NoDirectReq, line_no: 2}] = Credo.Execution.get_issues(exec)
+      assert Credo.Execution.get_exit_status(exec) > 0
     end
-    """)
+  end
 
+  test "the repo's Credo config reads lib/ and test/, where the app's client alone may call Req" do
+    exec = run_repo_config([], "")
+    files = Enum.map(Credo.Execution.get_source_files(exec), & &1.filename)
+
+    assert "credo/no_direct_req.ex" in exec.requires
+    assert "lib/lanternhall_web/router.ex" in files
+    assert "lib/lanternhall/platform/http.ex" in files
+    assert "test/lanternhall/platform/http_test.exs" in files
+    assert Credo.Execution.get_issues(exec) == []
+  end
+
+  defp run_repo_config(arguments, input) do
     test = self()
 
     Shell.suppress_output(fn ->
-      send(
-        test,
-        {:ran,
-         Credo.run([
-           "--only",
-           inspect(NoDirectReq),
-           "--mute-exit-status",
-           probe,
-           "lib/lanternhall/platform/http.ex"
-         ])}
-      )
+      capture_io(input, fn ->
+        send(test, {:ran, Credo.run(["--only", inspect(NoDirectReq) | arguments])})
+      end)
     end)
 
     assert_received {:ran, exec}
-
-    assert [%Credo.Issue{check: NoDirectReq, filename: filename, line_no: 2}] =
-             Credo.Execution.get_issues(exec)
-
-    assert Path.basename(filename) == "probe.ex"
+    exec
   end
 end

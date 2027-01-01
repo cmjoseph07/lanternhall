@@ -29,7 +29,13 @@ defmodule Lanternhall.Fixtures.Features.Core do
 
   @impl true
   def allowed_hosts(_config) do
-    ["api.fixture-core.test", "api.fixture-core.test:8443", "localhost:4010"]
+    [
+      "api.fixture-core.test",
+      "api.fixture-core.test:8443",
+      "localhost:4010",
+      "127.0.0.1:4010",
+      "localhost:#{LanternhallWeb.Endpoint.config(:http)[:port]}"
+    ]
   end
 
   @impl true

@@ -42,6 +42,17 @@ defmodule Lanternhall.DataLayerTest do
     assert rows == [["call_log_host_index", "host"]]
   end
 
+  test "the call log takes a row with no status and no origin, and with every other field" do
+    %{rows: rows} =
+      Repo.query!("""
+      SELECT name FROM pragma_table_info('call_log')
+      WHERE "notnull" = 0 AND pk = 0
+      ORDER BY name
+      """)
+
+    assert rows == [["origin"], ["status"]]
+  end
+
   defp schema?(module) do
     Code.ensure_loaded?(module) and function_exported?(module, :__schema__, 1)
   end
