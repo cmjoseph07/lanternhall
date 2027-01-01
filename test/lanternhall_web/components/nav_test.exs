@@ -11,27 +11,22 @@ defmodule LanternhallWeb.NavTest do
     %{label: "Page #{number}", path: "/page-#{number}", position: number, icon: "hero-home"}
   end
 
-  defp entries(pages, current_path \\ "/page-1") do
-    links =
-      (&Nav.nav/1)
-      |> render_component(pages: pages, current_path: current_path)
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("#nav > ul > li > a")
+  defp links(pages, current_path, selector) do
+    (&Nav.nav/1)
+    |> render_component(pages: pages, current_path: current_path)
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query(selector)
+  end
 
-    for link <- links do
+  defp entries(pages) do
+    for link <- links(pages, "/page-1", "#nav > ul > li > a") do
       {LazyHTML.attribute(link, "href"), LazyHTML.attribute(link, "aria-keyshortcuts"),
        link |> LazyHTML.query("kbd") |> LazyHTML.text()}
     end
   end
 
   defp marks(pages, current_path) do
-    links =
-      (&Nav.nav/1)
-      |> render_component(pages: pages, current_path: current_path)
-      |> LazyHTML.from_fragment()
-      |> LazyHTML.query("#nav a[aria-current]")
-
-    for link <- links do
+    for link <- links(pages, current_path, "#nav a[aria-current]") do
       {link |> LazyHTML.text() |> String.split() |> hd(),
        LazyHTML.attribute(link, "aria-current")}
     end

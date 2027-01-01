@@ -52,13 +52,13 @@ defmodule Lanternhall.Platform.CallLog do
   def prune(now) do
     cutoff = DateTime.add(now, -@retention_days, :day)
 
-    oldest =
+    old_ids =
       from entry in Entry,
         where: entry.inserted_at < ^cutoff,
         select: entry.id,
         limit: @prune_chunk
 
-    prune_chunks(from(entry in Entry, where: entry.id in subquery(oldest)))
+    prune_chunks(from(entry in Entry, where: entry.id in subquery(old_ids)))
   end
 
   defp prune_chunks(chunk) do

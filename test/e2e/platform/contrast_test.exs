@@ -1,6 +1,7 @@
 defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   use LanternhallWeb.E2ECase
 
+  alias Lanternhall.Fixtures.Calls
   alias Lanternhall.Platform.CallLog
   alias PhoenixTest.Playwright
 
@@ -159,20 +160,7 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
           {nil, :transport_error},
           {nil, :blocked}
         ] do
-      CallLog.record(
-        %{
-          feature: "fixture_core",
-          method: "GET",
-          host: "api.fixture-core.test",
-          path: "/items",
-          status: status,
-          outcome: outcome,
-          duration_ms: 12,
-          request_bytes: 0,
-          response_bytes: 34
-        },
-        DateTime.utc_now()
-      )
+      CallLog.record(%{Calls.example() | status: status, outcome: outcome}, DateTime.utc_now())
     end
 
     conn

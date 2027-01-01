@@ -120,29 +120,15 @@ defmodule Lanternhall.Platform.Features do
   def palette_entries, do: Enum.flat_map(Config.get().features, &returned(&1, :palette_entries))
 
   @spec palette_search(String.t()) :: [Entry.t()]
-  def palette_search(query) do
-    for feature <- Config.get().features,
-        implements?(feature, :palette_search, 1),
-        entry <- feature.palette_search(query),
-        do: entry
-  end
+  def palette_search(query), do: collect(Config.get().features, :palette_search, query)
 
   @spec cron(Config.t()) :: [Oban.Cron.cron_input()]
-  def cron(%Config{features: features} = config) do
-    for feature <- features,
-        implements?(feature, :cron, 1),
-        entry <- feature.cron(config),
-        do: entry
-  end
+  def cron(%Config{features: features} = config), do: collect(features, :cron, config)
 
   @spec allowed_hosts() :: [String.t()]
   def allowed_hosts do
     config = Config.get()
-
-    for feature <- config.features,
-        implements?(feature, :allowed_hosts, 1),
-        host <- feature.allowed_hosts(config),
-        do: host
+    collect(config.features, :allowed_hosts, config)
   end
 
   @doc """
@@ -194,6 +180,13 @@ defmodule Lanternhall.Platform.Features do
 
         :ignore
     end
+  end
+
+  defp collect(features, optional_callback, argument) do
+    for feature <- features,
+        implements?(feature, optional_callback, 1),
+        entry <- apply(feature, optional_callback, [argument]),
+        do: entry
   end
 
   defp not_features(features) do

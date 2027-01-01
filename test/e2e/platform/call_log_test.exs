@@ -1,21 +1,12 @@
 defmodule LanternhallWeb.E2E.Platform.CallLogTest do
   use LanternhallWeb.E2ECase
 
+  alias Lanternhall.Fixtures.Calls
   alias Lanternhall.Platform.CallLog
   alias Lanternhall.Platform.HTTP
   alias PhoenixTest.Playwright
 
-  @call %{
-    feature: "fixture_core",
-    method: "GET",
-    host: "api.fixture-core.test",
-    path: "/items",
-    status: 200,
-    outcome: :ok,
-    duration_ms: 12,
-    request_bytes: 0,
-    response_bytes: 34
-  }
+  @call Calls.example()
 
   defp open(conn, path) do
     conn
@@ -45,12 +36,6 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
 
   defp assert_focus(conn, id),
     do: Playwright.evaluate(conn, "document.activeElement.id", &assert(&1 == id))
-
-  defp choose_by_keyboard(conn, id, key) do
-    conn
-    |> Playwright.evaluate(~s|document.getElementById("#{id}").focus()|)
-    |> Playwright.press("##{id}", key)
-  end
 
   describe "the Call log" do
     setup :make_calls
@@ -88,11 +73,11 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
          %{conn: conn} do
       conn
       |> open(~p"/settings/call-log")
-      |> choose_by_keyboard("call-log-filter-outcome", "b")
+      |> Playwright.press("#call-log-filter-outcome", "b")
       |> assert_path(~p"/settings/call-log", query_params: %{outcome: "blocked"})
       |> assert_has("#call-log-rows tr", count: 2)
       |> assert_chosen("", "blocked")
-      |> choose_by_keyboard("call-log-filter-host", "e")
+      |> Playwright.press("#call-log-filter-host", "e")
       |> assert_path(~p"/settings/call-log",
         query_params: %{host: "evil.test", outcome: "blocked"}
       )
@@ -153,7 +138,7 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
       |> assert_has("#call-log-rows tr", count: 3)
       |> disconnect()
       |> connect()
-      |> choose_by_keyboard("call-log-filter-outcome", "b")
+      |> Playwright.press("#call-log-filter-outcome", "b")
       |> assert_path(~p"/settings/call-log", query_params: %{outcome: "blocked"})
       |> assert_has("#call-log-rows tr", count: 2)
       |> Playwright.evaluate("history.back()")
@@ -168,7 +153,7 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
       conn
       |> open(~p"/settings/call-log")
       |> disconnect()
-      |> choose_by_keyboard("call-log-filter-outcome", "b")
+      |> Playwright.press("#call-log-filter-outcome", "b")
       |> connect()
       |> assert_path(~p"/settings/call-log", query_params: %{outcome: "blocked"})
       |> assert_has("#call-log-rows tr", count: 2)

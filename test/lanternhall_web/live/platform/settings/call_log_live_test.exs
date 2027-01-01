@@ -4,26 +4,13 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
   import Lanternhall.QueryBudget
   import Phoenix.LiveViewTest
 
+  alias Lanternhall.Fixtures.Calls
   alias Lanternhall.Platform.CallLog
-  alias Lanternhall.Platform.CallLog.Entry
-  alias Lanternhall.Repo
 
   @winter ~U[2026-03-04 05:06:07.891011Z]
   @summer ~U[2026-07-01 12:00:00.000000Z]
 
-  @call %{
-    feature: "fixture_core",
-    method: "GET",
-    host: "api.fixture-core.test",
-    path: "/items",
-    status: 200,
-    outcome: :ok,
-    duration_ms: 12,
-    request_bytes: 0,
-    response_bytes: 34,
-    origin: "oban:7"
-  }
-
+  @call Map.put(Calls.example(), :origin, "oban:7")
   @blocked %{@call | host: "evil.test", status: nil, outcome: :blocked, origin: nil}
 
   defp record(changes \\ %{}, now \\ @winter), do: CallLog.record(Map.merge(@call, changes), now)
@@ -46,29 +33,22 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
     |> Enum.join(" ")
   end
 
-  defp listed(view) do
-    view
-    |> render()
-    |> LazyHTML.from_fragment()
-    |> LazyHTML.query("#call-log-rows > tr")
-    |> Enum.flat_map(&LazyHTML.attribute(&1, "id"))
-  end
+  defp query(view, selector),
+    do: view |> render() |> LazyHTML.from_fragment() |> LazyHTML.query(selector)
+
+  defp listed(view), do: view |> query("#call-log-rows > tr") |> LazyHTML.attribute("id")
+
+  defp assert_listed(view, entries),
+    do: assert(listed(view) == Enum.map(entries, &"call-#{&1.id}"))
 
   defp offered(view, select) do
-    view
-    |> render()
-    |> LazyHTML.from_fragment()
-    |> LazyHTML.query("#{select} option")
-    |> Enum.map(&{LazyHTML.text(&1), LazyHTML.attribute(&1, "value")})
+    for option <- query(view, "#{select} option") do
+      {LazyHTML.text(option), LazyHTML.attribute(option, "value")}
+    end
   end
 
-  defp chosen(view, select) do
-    view
-    |> render()
-    |> LazyHTML.from_fragment()
-    |> LazyHTML.query("#{select} option[selected]")
-    |> Enum.flat_map(&LazyHTML.attribute(&1, "value"))
-  end
+  defp chosen(view, select),
+    do: view |> query("#{select} option[selected]") |> LazyHTML.attribute("value")
 
   defp choose(view, filter) do
     view
@@ -89,7 +69,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       second = record()
       third = record()
 
-      assert conn |> open() |> listed() == Enum.map([third, second, first], &"call-#{&1.id}")
+      conn |> open() |> assert_listed([third, second, first])
     end
 
     test "shows each call with its time, method, host, path, feature, origin, status, duration and bytes",
@@ -104,13 +84,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
     test "names its columns in the order of their cells", %{conn: conn} do
       record()
 
-      headings =
-        conn
-        |> open()
-        |> render()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query("#call-log thead th")
-        |> Enum.map(&LazyHTML.text/1)
+      headings = conn |> open() |> query("#call-log thead th") |> Enum.map(&LazyHTML.text/1)
 
       assert headings == ["Time", "Call", "Outcome", "Took", "Sent", "Received"]
     end
@@ -184,7 +158,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
     end
 
     test "shows the newest 200 calls of a longer log, and says so", %{conn: conn} do
-      Repo.insert_all(Entry, List.duplicate(Map.put(@call, :inserted_at, @winter), 200))
+      Calls.insert(@call, 200, @winter)
       newest = record()
       view = open(conn)
 
@@ -194,7 +168,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
     end
 
     test "says nothing about a limit for a log that it shows whole", %{conn: conn} do
-      Repo.insert_all(Entry, List.duplicate(Map.put(@call, :inserted_at, @winter), 199))
+      Calls.insert(@call, 199, @winter)
       view = open(conn)
 
       assert length(listed(view)) == 199
@@ -241,8 +215,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       assert chosen(view, "#call-log-filter-host") == [""]
       assert chosen(view, "#call-log-filter-outcome") == [""]
 
-      assert listed(view) ==
-               Enum.map([context.blocked, context.failed, context.ok], &"call-#{&1.id}")
+      assert_listed(view, [context.blocked, context.failed, context.ok])
     end
 
     test "a host goes into the URL and keeps the calls to that host", %{conn: conn} = context do
@@ -251,7 +224,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       choose(view, %{host: "evil.test"})
 
       assert_patch(view, ~p"/settings/call-log?host=evil.test")
-      assert listed(view) == ["call-#{context.blocked.id}"]
+      assert_listed(view, [context.blocked])
       assert chosen(view, "#call-log-filter-host") == ["evil.test"]
     end
 
@@ -262,7 +235,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       choose(view, %{outcome: "http_error"})
 
       assert_patch(view, ~p"/settings/call-log?outcome=http_error")
-      assert listed(view) == ["call-#{context.failed.id}"]
+      assert_listed(view, [context.failed])
       assert chosen(view, "#call-log-filter-outcome") == ["http_error"]
     end
 
@@ -272,7 +245,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
       choose(view, %{host: "api.fixture-core.test", outcome: "ok"})
 
       assert_patch(view, ~p"/settings/call-log?host=api.fixture-core.test&outcome=ok")
-      assert listed(view) == ["call-#{context.ok.id}"]
+      assert_listed(view, [context.ok])
     end
 
     test "all hosts and all outcomes again leave the URL with no parameter", %{conn: conn} do
@@ -292,7 +265,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
 
       assert chosen(view, "#call-log-filter-host") == ["evil.test"]
       assert chosen(view, "#call-log-filter-outcome") == ["blocked"]
-      assert listed(view) == ["call-#{context.blocked.id}"]
+      assert_listed(view, [context.blocked])
     end
 
     test "a patch to another URL, as back navigation makes, changes the filters with it",
@@ -303,7 +276,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
 
       assert chosen(view, "#call-log-filter-host") == ["api.fixture-core.test"]
       assert chosen(view, "#call-log-filter-outcome") == [""]
-      assert listed(view) == Enum.map([context.failed, context.ok], &"call-#{&1.id}")
+      assert_listed(view, [context.failed, context.ok])
     end
 
     test "say so when no call passes them, and offer to clear them", %{conn: conn} do
@@ -344,10 +317,10 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLiveTest do
     end
 
     test "count the limit of 200 after they apply", %{conn: conn} = context do
-      Repo.insert_all(Entry, List.duplicate(Map.put(@call, :inserted_at, @winter), 200))
+      Calls.insert(@call, 200, @winter)
       view = open(conn, ~p"/settings/call-log?outcome=blocked")
 
-      assert listed(view) == ["call-#{context.blocked.id}"]
+      assert_listed(view, [context.blocked])
       refute has_element?(view, "#call-log-limit")
     end
   end

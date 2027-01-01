@@ -12,7 +12,7 @@ defmodule Lanternhall.ApplicationTest do
   @config_dir Path.expand("../../config", __DIR__)
 
   test "booted from a release, the app migrates its database", %{tmp_dir: tmp_dir} do
-    peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}])
+    peer = boot_release(tmp_dir)
 
     assert migrated?(peer)
   end
@@ -27,7 +27,7 @@ defmodule Lanternhall.ApplicationTest do
 
   test "booted from a release, Oban runs on SQLite with the cron entries of the enabled features",
        %{tmp_dir: tmp_dir} do
-    peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}], [{Oban, testing: :disabled}])
+    peer = boot_release(tmp_dir, [{Oban, testing: :disabled}])
 
     oban = :peer.call(peer, Oban, :config, [])
     services = Map.new(oban.plugins)
@@ -45,7 +45,7 @@ defmodule Lanternhall.ApplicationTest do
 
   test "booted from a release, Oban reads the cron entries in the time zone of the install",
        %{tmp_dir: tmp_dir} do
-    peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}], [{Oban, testing: :disabled}])
+    peer = boot_release(tmp_dir, [{Oban, testing: :disabled}])
 
     oban = :peer.call(peer, Oban, :config, [])
     install = :peer.call(peer, Lanternhall.Platform.Config, :get, [])
@@ -56,7 +56,7 @@ defmodule Lanternhall.ApplicationTest do
 
   test "booted from a release, Oban runs the jobs of the default queue one at a time",
        %{tmp_dir: tmp_dir} do
-    peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}], [{Oban, testing: :disabled}])
+    peer = boot_release(tmp_dir, [{Oban, testing: :disabled}])
 
     assert :peer.call(peer, Oban, :config, []).queues == [default: [limit: 1]]
     assert %{limit: 1, paused: false} = :peer.call(peer, Oban, :check_queue, [[queue: :default]])
@@ -64,7 +64,7 @@ defmodule Lanternhall.ApplicationTest do
 
   test "boot marks the uptime's start on the wall clock", %{tmp_dir: tmp_dir} do
     before_boot = DateTime.utc_now()
-    peer = boot(tmp_dir, [{~c"RELEASE_NAME", ~c"lanternhall"}])
+    peer = boot_release(tmp_dir)
     after_boot = DateTime.utc_now()
 
     started_at = :peer.call(peer, Uptime, :started_at, [])
@@ -73,7 +73,8 @@ defmodule Lanternhall.ApplicationTest do
     refute DateTime.after?(started_at, after_boot)
   end
 
-  defp boot(tmp_dir, os_env, lanternhall_env \\ []) do
+  defp boot_release(tmp_dir, lanternhall_env \\ []) do
+    os_env = [{~c"RELEASE_NAME", ~c"lanternhall"}]
     {peer, {:ok, _apps}} = start(tmp_dir, os_env, lanternhall_env)
 
     peer

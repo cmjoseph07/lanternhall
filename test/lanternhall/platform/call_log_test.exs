@@ -1,23 +1,13 @@
 defmodule Lanternhall.Platform.CallLogTest do
   use Lanternhall.DataCase
 
+  alias Lanternhall.Fixtures.Calls
   alias Lanternhall.Platform.CallLog
   alias Lanternhall.Platform.CallLog.Entry
 
   @now ~U[2026-03-04 05:06:07.891011Z]
 
-  @call %{
-    feature: "fixture_core",
-    method: "GET",
-    host: "api.fixture-core.test",
-    path: "/items",
-    status: 200,
-    outcome: :ok,
-    duration_ms: 12,
-    request_bytes: 0,
-    response_bytes: 34,
-    origin: "oban:7"
-  }
+  @call Map.put(Calls.example(), :origin, "oban:7")
 
   describe "record/2" do
     test "writes one row with the call and the given time" do
@@ -185,8 +175,7 @@ defmodule Lanternhall.Platform.CallLogTest do
     end
 
     test "deletes at most 1,000 calls in one statement, and each statement is its own transaction" do
-      old = DateTime.add(@cutoff, -1, :day)
-      Repo.insert_all(Entry, List.duplicate(Map.put(@call, :inserted_at, old), 2_001))
+      Calls.insert(@call, 2_001, DateTime.add(@cutoff, -1, :day))
       recent = CallLog.record(@call, @now)
 
       {:ok, statements} = statements(fn -> CallLog.prune(@now) end)
@@ -196,8 +185,7 @@ defmodule Lanternhall.Platform.CallLogTest do
     end
 
     test "looks once more after a full chunk, and stops when that finds nothing" do
-      old = DateTime.add(@cutoff, -1, :day)
-      Repo.insert_all(Entry, List.duplicate(Map.put(@call, :inserted_at, old), 1_000))
+      Calls.insert(@call, 1_000, DateTime.add(@cutoff, -1, :day))
 
       {:ok, statements} = statements(fn -> CallLog.prune(@now) end)
 

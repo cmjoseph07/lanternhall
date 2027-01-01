@@ -16,7 +16,12 @@ defmodule Lanternhall.Platform.HTTPTest do
   setup {Req.Test, :verify_on_exit!}
 
   defp answer(status, body) do
-    Req.Test.expect(HTTP, &Plug.Conn.send_resp(&1, status, body))
+    test = self()
+
+    Req.Test.expect(HTTP, fn conn ->
+      send(test, {:received, conn.req_headers})
+      Plug.Conn.send_resp(conn, status, body)
+    end)
   end
 
   defp rows, do: Entry |> Repo.all() |> Enum.sort_by(& &1.id)
@@ -49,7 +54,7 @@ defmodule Lanternhall.Platform.HTTPTest do
     test "calls a real server with no configuration, as in production, by any method" do
       configure([])
       Application.delete_env(:lanternhall, HTTP)
-      url = "http://localhost:#{LanternhallWeb.Endpoint.config(:http)[:port]}/healthz"
+      url = LanternhallWeb.Endpoint.url() <> "/healthz"
 
       for options <- [[], [method: "get"]] do
         assert {:ok, %Req.Response{status: 200, body: %{"status" => "ok"}}} =
@@ -445,13 +450,8 @@ defmodule Lanternhall.Platform.HTTPTest do
     end
 
     test "sends Authorization, Cookie and the marked headers, and shows none of them" do
-      test = self()
       show_request_after_its_try()
-
-      Req.Test.expect(HTTP, fn conn ->
-        send(test, {:received, conn.req_headers})
-        Plug.Conn.send_resp(conn, 200, "")
-      end)
+      answer(200, "")
 
       log =
         capture_log(fn ->
@@ -486,7 +486,6 @@ defmodule Lanternhall.Platform.HTTPTest do
     end
 
     test "hides a marked header whatever the spelling of its mark" do
-      test = self()
       show_request_after_its_try()
 
       for {header, mark} <- [
@@ -496,10 +495,7 @@ defmodule Lanternhall.Platform.HTTPTest do
             {"x_api_key", "x_api_key"},
             {"X_Api_Key", :x_api_key}
           ] do
-        Req.Test.expect(HTTP, fn conn ->
-          send(test, {:received, conn.req_headers})
-          Plug.Conn.send_resp(conn, 200, "")
-        end)
+        answer(200, "")
 
         {:ok, _response} =
           HTTP.request(:fixture_core,
@@ -516,7 +512,7 @@ defmodule Lanternhall.Platform.HTTPTest do
     end
 
     test "returns an error of Mint without the header value, target or answer that it holds" do
-      endpoint = "http://localhost:#{LanternhallWeb.Endpoint.config(:http)[:port]}"
+      endpoint = LanternhallWeb.Endpoint.url()
 
       for {configured, options, reason} <- [
             {[],
@@ -564,22 +560,19 @@ defmodule Lanternhall.Platform.HTTPTest do
     end
 
     test "sends the header of the auth option and shows no token of it" do
-      test = self()
       show_request_after_its_try()
 
       for {auth, sent} <- [
             {{:bearer, "s3cret-bearer"}, "Bearer s3cret-bearer"},
             {"s3cret-with-no-scheme", "s3cret-with-no-scheme"}
           ] do
-        Req.Test.expect(HTTP, fn conn ->
-          send(test, {:received, Plug.Conn.get_req_header(conn, "authorization")})
-          Plug.Conn.send_resp(conn, 200, "")
-        end)
+        answer(200, "")
 
         {:ok, _response} =
           HTTP.request(:fixture_core, url: "https://api.fixture-core.test/items", auth: auth)
 
-        assert_received {:received, [^sent]}
+        assert_received {:received, received}
+        assert for({"authorization", value} <- received, do: value) == [sent]
         assert_received {:seen, seen}
         refute seen =~ "s3cret"
         refute seen =~ "authorization"

@@ -145,12 +145,18 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
       data-outcome={@form[:outcome].value}
       class="flex flex-wrap gap-4"
     >
-      <.filter_select id="call-log-filter-host" label="Host" field={@form[:host]}>
-        {Form.options_for_select([{"All hosts", ""} | @hosts], @form[:host].value)}
-      </.filter_select>
-      <.filter_select id="call-log-filter-outcome" label="Outcome" field={@form[:outcome]}>
-        {Form.options_for_select([{"All outcomes", ""} | outcome_options()], @form[:outcome].value)}
-      </.filter_select>
+      <.filter_select
+        id="call-log-filter-host"
+        label="Host"
+        field={@form[:host]}
+        options={[{"All hosts", ""} | @hosts]}
+      />
+      <.filter_select
+        id="call-log-filter-outcome"
+        label="Outcome"
+        field={@form[:outcome]}
+        options={[{"All outcomes", ""} | outcome_options()]}
+      />
     </.form>
     <script :type={Phoenix.LiveView.ColocatedHook} name=".FiltersFromUrl">
       export default {
@@ -167,7 +173,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
   attr :id, :string, required: true
   attr :label, :string, required: true
   attr :field, Phoenix.HTML.FormField, required: true
-  slot :inner_block, required: true
+  attr :options, :list, required: true
 
   defp filter_select(assigns) do
     ~H"""
@@ -178,7 +184,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
         name={@field.name}
         class="rounded-field border border-base-content/20 bg-base-200 py-1.5 ps-2 pe-8 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
-        {render_slot(@inner_block)}
+        {Form.options_for_select(@options, @field.value)}
       </select>
     </label>
     """
