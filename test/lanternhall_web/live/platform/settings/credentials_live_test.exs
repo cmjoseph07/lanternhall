@@ -5,6 +5,7 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
   import Lanternhall.QueryBudget
   import Phoenix.LiveViewTest
 
+  alias Lanternhall.Fixtures.CredentialStore
   alias Lanternhall.Platform.Credentials
   alias Lanternhall.Platform.Credentials.Credential
   alias Lanternhall.Platform.PlatformFeature
@@ -41,21 +42,35 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
     |> Enum.join(" ")
   end
 
+  defp rows(view) do
+    view
+    |> render()
+    |> LazyHTML.from_fragment()
+    |> LazyHTML.query("main section")
+    |> LazyHTML.attribute("id")
+  end
+
+  defp holds_secret?(term), do: :erlang.term_to_binary(term) =~ @secret
+
   defp save_at(name, time) do
     :ok = Credentials.put(name, @secret)
     Repo.update_all(Credential, set: [updated_at: time])
   end
 
+  defp log_of_crash(conn, send_event) do
+    Process.flag(:trap_exit, true)
+    view = open(conn)
+    ref = Process.monitor(view.pid)
+
+    capture_log(fn ->
+      catch_exit(send_event.(view))
+      assert_receive {:DOWN, ^ref, :process, _pid, _reason}
+    end)
+  end
+
   defp break(name) do
     :ok = Credentials.put(name, @secret)
     Repo.update_all(Credential, set: [value: Vault.encrypt(@secret, "another name")])
-  end
-
-  defp refuse_writes do
-    Repo.query!("""
-    CREATE TRIGGER refuse_credentials BEFORE INSERT ON credentials
-    BEGIN SELECT RAISE(ABORT, 'refused by the test'); END
-    """)
   end
 
   describe "the page" do
@@ -67,15 +82,14 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
     end
 
     test "lists what the enabled features need, in their order", %{conn: conn} do
-      rows =
-        conn
-        |> open()
-        |> render()
-        |> LazyHTML.from_fragment()
-        |> LazyHTML.query("main section")
-        |> LazyHTML.attribute("id")
+      in_order = ["credential-fixture_feed", "credential-fixture_token"]
+      view = open(conn)
+      assert rows(view) == in_order
 
-      assert rows == ["credential-fixture_feed", "credential-fixture_token"]
+      save(view, @feed, @secret)
+
+      assert rows(view) == in_order
+      assert conn |> open() |> rows() == in_order
     end
 
     test "shows each credential with its label, name, feature and help", %{conn: conn} do
@@ -154,7 +168,7 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
 
       save(view, @feed, @secret)
 
-      assert Credentials.fetch("fixture_feed") == {:ok, @secret}
+      assert CredentialStore.value("fixture_feed") == {:ok, @secret}
       assert status(view, @feed) =~ ~r/^Set Saved /
       assert status(view, @token) == "Missing"
       assert_push_event(view, "credential-saved", told)
@@ -168,9 +182,12 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
 
       refute save(view, @feed, @secret) =~ @secret
       refute conn |> get(~p"/settings/credentials") |> html_response(200) =~ @secret
-      refute inspect(:sys.get_state(view.pid), limit: :infinity) =~ @secret
+      refute holds_secret?(Process.info(self(), :messages))
+      refute holds_secret?(:sys.get_state(view.pid))
+      refute holds_secret?(Process.info(view.pid, :dictionary))
 
       assert_received {Credentials, :set, "fixture_feed"}
+      assert_push_event(view, "credential-saved", _payload, 0)
     end
 
     test "of white space alone stores nothing and says so", %{conn: conn} do
@@ -181,6 +198,42 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
       assert has_element?(view, "#flash-error", "Not saved: the value is empty.")
       assert status(view, @feed) == "Missing"
       assert Repo.all(Credential) == []
+    end
+
+    @tag :capture_log
+    test "that the database refuses says so, keeps the stored value and does not empty the form",
+         %{conn: conn} do
+      :ok = Credentials.put("fixture_feed", "old")
+      view = open(conn)
+      CredentialStore.refuse("INSERT")
+
+      save(view, @feed, @secret)
+
+      assert has_element?(view, "#flash-error", "Not saved: the database refused it. Try again.")
+      assert CredentialStore.value("fixture_feed") == {:ok, "old"}
+      refute_push_event(view, "credential-saved", %{})
+    end
+
+    @tag :capture_log
+    test "that the database refuses leaves no value in the page or in the state of its process",
+         %{conn: conn} do
+      view = open(conn)
+      CredentialStore.refuse("INSERT")
+
+      refute save(view, @feed, @secret) =~ @secret
+      refute holds_secret?(:sys.get_state(view.pid))
+      refute holds_secret?(Process.info(view.pid, :dictionary))
+      assert has_element?(view, "#flash-error")
+    end
+
+    test "that is refused again takes the message away and says it again", %{conn: conn} do
+      view = open(conn)
+      save(view, @feed, "  ")
+      assert has_element?(view, "#flash-error")
+
+      answer = view |> form("#{@feed}-form", %{secret: "  "}) |> render_submit()
+      refute answer =~ "Not saved"
+      assert has_element?(view, "#flash-error", "Not saved: the value is empty.")
     end
 
     test "takes away the message of a refused one before it", %{conn: conn} do
@@ -204,6 +257,7 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
                "Not saved: no enabled module needs this credential."
              )
 
+      refute render(view) =~ @secret
       assert Repo.all(Credential) == []
     end
   end
@@ -238,7 +292,38 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
       refute has_element?(view, "#{@feed}-delete")
       assert status(view, @token) =~ ~r/^Set Saved /
       assert Credentials.fetch("fixture_feed") == {:error, :missing}
-      assert Credentials.fetch("fixture_token") == {:ok, @secret}
+      assert CredentialStore.value("fixture_token") == {:ok, @secret}
+    end
+
+    @tag :capture_log
+    test "that the database refuses says so and keeps the value", %{conn: conn} do
+      :ok = Credentials.put("fixture_feed", @secret)
+      view = open(conn)
+      CredentialStore.refuse("DELETE")
+
+      click_delete(view, @feed)
+
+      assert has_element?(
+               view,
+               "#flash-error",
+               "Not deleted: the database refused it. Try again."
+             )
+
+      assert status(view, @feed) =~ ~r/^Set Saved /
+      assert CredentialStore.value("fixture_feed") == {:ok, @secret}
+    end
+
+    @tag :capture_log
+    test "that is refused again takes the message away and says it again", %{conn: conn} do
+      :ok = Credentials.put("fixture_feed", @secret)
+      view = open(conn)
+      CredentialStore.refuse("DELETE")
+      click_delete(view, @feed)
+      assert has_element?(view, "#flash-error")
+
+      answer = view |> element("#{@feed}-delete") |> render_click()
+      refute answer =~ "Not deleted"
+      assert has_element?(view, "#flash-error", "Not deleted: the database refused it.")
     end
 
     test "takes away the message of a refused save before it", %{conn: conn} do
@@ -294,10 +379,34 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
       assert has_element?(view, "#{@feed}-secret[aria-describedby=credential-fixture_feed-help]")
     end
 
-    test "is posted, and not put into the URL, by a browser that runs no script", %{conn: conn} do
+    test "is also described by the reason why it needs re-entry", %{conn: conn} do
+      break("fixture_feed")
+
+      assert conn |> open() |> has_element?("#{@feed}-help", "does not decrypt")
+    end
+
+    test "takes no text, no save and no delete before the page is connected", %{conn: conn} do
+      :ok = Credentials.put("fixture_feed", @secret)
+
+      before =
+        conn |> get(~p"/settings/credentials") |> html_response(200) |> LazyHTML.from_document()
+
+      for control <- ["#{@feed}-secret", "#{@feed}-form button[type=submit]", "#{@feed}-delete"] do
+        assert before |> LazyHTML.query(control) |> LazyHTML.attribute("disabled") == [""]
+        refute conn |> open() |> has_element?("#{control}[disabled]")
+      end
+    end
+
+    test "is in a form that posts, so that no browser puts it into a URL", %{conn: conn} do
       assert conn
              |> open()
              |> has_element?(~s|form#{@feed}-form[method=post][action="/settings/credentials"]|)
+    end
+
+    test "is taken by no route when a browser posts it", %{conn: conn} do
+      params = %{"name" => "fixture_feed", "secret" => @secret}
+
+      assert conn |> post(~p"/settings/credentials", params) |> response(404)
     end
   end
 
@@ -314,10 +423,8 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
   describe "the log" do
     @describetag :capture_log
 
-    setup do
-      level = Logger.level()
-      on_exit(fn -> Logger.configure(level: level) end)
-      Logger.configure(level: :debug)
+    setup context do
+      put_log_level(context, :debug)
     end
 
     test "of a save shows the event without the value", %{conn: conn} do
@@ -330,20 +437,37 @@ defmodule LanternhallWeb.Platform.Settings.CredentialsLiveTest do
       refute log =~ @secret
     end
 
-    test "of a save that the database refuses shows the crash without the value", %{conn: conn} do
-      Process.flag(:trap_exit, true)
+    test "of a save that the database refuses shows the reason without the value", %{conn: conn} do
       view = open(conn)
-      refuse_writes()
-      ref = Process.monitor(view.pid)
+      CredentialStore.refuse("INSERT")
 
-      log =
-        capture_log(fn ->
-          catch_exit(save(view, @feed, @secret))
-          assert_receive {:DOWN, ^ref, :process, _pid, _reason}
-        end)
+      log = capture_log(fn -> save(view, @feed, @secret) end)
 
-      assert log =~ "refused by the test"
-      assert log =~ "Last message"
+      assert log =~ ~s(the database refused credential "fixture_feed": refused by the test)
+      refute log =~ @secret
+    end
+
+    test "of a save without a name shows the crash without the value", %{conn: conn} do
+      log = log_of_crash(conn, &render_hook(&1, "save", %{"secret" => @secret}))
+
+      assert log =~ "** (FunctionClauseError)"
+      refute log =~ @secret
+    end
+
+    test "of a save whose value is no text shows the crash without the value", %{conn: conn} do
+      send_form = &(&1 |> form("#{@feed}-form") |> render_submit(%{secret: %{a: @secret}}))
+      log = log_of_crash(conn, send_form)
+
+      assert log =~ "** (FunctionClauseError)"
+      refute log =~ @secret
+    end
+
+    test "of an event that the page does not know shows the crash without the value",
+         %{conn: conn} do
+      params = %{"name" => "fixture_feed", "secret" => @secret}
+      log = log_of_crash(conn, &render_hook(&1, "store", params))
+
+      assert log =~ "** (FunctionClauseError)"
       refute log =~ @secret
     end
   end

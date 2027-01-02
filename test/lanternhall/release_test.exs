@@ -8,9 +8,10 @@ defmodule Lanternhall.ReleaseTest do
   @moduletag :tmp_dir
 
   setup %{tmp_dir: tmp_dir} do
-    previous = System.get_env("XDG_CONFIG_HOME")
-    on_exit(fn -> System.put_env([{"XDG_CONFIG_HOME", previous}]) end)
-    System.put_env("XDG_CONFIG_HOME", tmp_dir)
+    names = ["HOME", "XDG_CONFIG_HOME"]
+    previous = for name <- names, do: {name, System.get_env(name)}
+    on_exit(fn -> System.put_env(previous) end)
+    System.put_env(for name <- names, do: {name, tmp_dir})
 
     {:ok, dir: Path.join([tmp_dir, "lanternhall", "keys"])}
   end

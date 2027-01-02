@@ -7,7 +7,7 @@ defmodule LanternhallWeb.Plugs.SecurityHeadersTest do
 
   @port LanternhallWeb.Endpoint.struct_url().port
 
-  @csp ~r/\Adefault-src 'none'; script-src 'self' 'nonce-(?<nonce>[A-Za-z0-9+\/]{22}==)'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'\z/
+  @csp ~r/\Adefault-src 'none'; script-src 'self' 'nonce-(?<nonce>[A-Za-z0-9+\/]{22}==)'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\z/
 
   @other_headers %{
     "x-content-type-options" => "nosniff",
@@ -90,7 +90,7 @@ defmodule LanternhallWeb.Plugs.SecurityHeadersTest do
         response =
           RawHTTP.request(
             unquote(request_line),
-            [{"host", "localhost:#{@port}"} | unquote(headers)],
+            [{"host", "localhost:#{@port}"}, {"connection", "close"} | unquote(headers)],
             unquote(body)
           )
 

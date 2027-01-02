@@ -3,11 +3,12 @@ defmodule Lanternhall.Application do
 
   use Application
 
-  alias Lanternhall.Platform.{Config, Features, Uptime}
+  alias Lanternhall.Platform.{Config, CrashReport, Features, Uptime}
 
   @impl true
   def start(_type, _args) do
     Uptime.mark_started()
+    :ok = Logger.add_translator({CrashReport, :translate})
 
     config = Config.take_from_app_env()
 

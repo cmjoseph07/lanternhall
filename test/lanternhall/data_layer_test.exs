@@ -53,6 +53,15 @@ defmodule Lanternhall.DataLayerTest do
     assert rows == [["origin"], ["status"]]
   end
 
+  test "the credentials table takes no row with a field left out" do
+    %{rows: rows} =
+      Repo.query!("""
+      SELECT name FROM pragma_table_info('credentials') WHERE "notnull" = 0
+      """)
+
+    assert rows == [["id"]]
+  end
+
   defp schema?(module) do
     Code.ensure_loaded?(module) and function_exported?(module, :__schema__, 1)
   end

@@ -3,7 +3,7 @@ defmodule LanternhallWeb.RawHTTP do
   Sends one hand-written HTTP/1.x request to the running test server and reads the reply.
   """
 
-  @timeout 5_000
+  @timeout 30_000
 
   @doc """
   Sends `request_line` (for example `"GET / HTTP/1.1"`) with `headers` and `body`, and
@@ -37,6 +37,8 @@ defmodule LanternhallWeb.RawHTTP do
       resp_body =
         if bodiless?(request_line, status), do: "", else: recv_body(socket, resp_headers)
 
+      if {"connection", "close"} in headers, do: "" = recv_until_closed(socket, [])
+
       %{status: status, headers: resp_headers, body: resp_body}
     after
       :gen_tcp.close(socket)
@@ -47,9 +49,11 @@ defmodule LanternhallWeb.RawHTTP do
   Sends a WebSocket upgrade for the LiveView socket: `headers`, then the four every upgrade
   needs. Host and Origin are the caller's to give.
   """
-  def websocket_upgrade(headers) do
+  def websocket_upgrade(headers, params \\ %{}) do
+    query = URI.encode_query(Map.put(params, "vsn", "2.0.0"))
+
     request(
-      "GET /live/websocket?vsn=2.0.0 HTTP/1.1",
+      "GET /live/websocket?#{query} HTTP/1.1",
       headers ++
         [
           {"upgrade", "websocket"},

@@ -12,6 +12,11 @@ const csrfToken = document.querySelector("meta[name='csrf-token']").getAttribute
 const liveSocket = new LiveSocket("/live", Socket, {
   params: { _csrf_token: csrfToken },
   hooks: { ...colocatedHooks },
+  dom: {
+    onBeforeElUpdated: (from, to) => {
+      if (from.type === "password") to.value = from.value
+    },
+  },
 })
 
 topbar.config({ barColors: { 0: "#7655fb" }, shadowColor: "rgba(0, 0, 0, .3)" })

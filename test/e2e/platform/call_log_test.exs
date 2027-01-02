@@ -96,6 +96,21 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
       |> assert_chosen("", "")
     end
 
+    test "offers a host that was called after the page was opened, under its own name",
+         %{conn: conn} do
+      conn = open(conn, ~p"/settings/call-log")
+      {:error, _blocked} = HTTP.request(:fixture_core, url: "https://another.test/take")
+
+      conn
+      |> Playwright.press("#call-log-filter-outcome", "b")
+      |> assert_has("#call-log-rows tr:first-child", text: "another.test/take")
+      |> Playwright.press("#call-log-filter-host", "a")
+      |> assert_path(~p"/settings/call-log",
+        query_params: %{host: "another.test", outcome: "blocked"}
+      )
+      |> assert_has("#call-log-rows tr", count: 1)
+    end
+
     test "gives every outcome but ok a background that marks it", %{conn: conn} do
       for {status, outcome} <- [{500, :http_error}, {nil, :transport_error}] do
         CallLog.record(%{@call | status: status, outcome: outcome}, DateTime.utc_now())

@@ -79,11 +79,6 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
     )
   end
 
-  # WCAG 2.2 AA as each page renders, measured in the browser once animations and
-  # transitions finish. Every visible element with its own text is held to 4.5:1
-  # (1.4.3; 3:1 for large text), every icon to 3:1 (1.4.11; icons are masks filled with
-  # `background-color`), and every focusable element must show a focus ring of 3:1
-  # against what lies around it (2.4.7, 1.4.11). Logos are exempt (1.4.3).
   @measure_page """
   (async (root) => {
     const settle = () => Promise.all(document.getAnimations().map((a) => a.finished));
@@ -134,6 +129,20 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
       results.push({ what: `${icon ? "icon" : "text"} ${name(el)}`, minimum: icon || large ? 3 : 4.5, bg, fg });
     }
 
+    const fieldsWithoutText = all.filter((el) => el.matches("input, textarea") && !el.value && !el.placeholder);
+    for (const el of fieldsWithoutText) {
+      const style = getComputedStyle(el);
+      if (style.borderTopStyle === "none" || parseFloat(style.borderTopWidth) === 0) {
+        results.push({ what: `border ${name(el)}`, problem: "shows no border" });
+        continue;
+      }
+      const inside = flatten([el, ...layersBelow(el)]);
+      const border = paint(style.borderTopColor, opacity(el));
+      const outside = flatten(layersBelow(el));
+      results.push({ what: `border ${name(el)} on its inside`, minimum: 3, bg: inside, fg: border });
+      results.push({ what: `border ${name(el)} on its outside`, minimum: 3, bg: outside, fg: border });
+    }
+
     const focusable = all.filter((el) => el.matches("a[href], button, input, select, textarea, [tabindex]"));
     for (const el of focusable) {
       el.focus({ focusVisible: true });
@@ -156,14 +165,14 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   """
 
   @pages [
-    "/",
-    "/settings",
-    "/settings/credentials",
-    "/settings/call-log",
-    "/fixtures/core?flashes"
+    {"/", ~w(focus icon text)},
+    {"/settings", ~w(focus icon text)},
+    {"/settings/credentials", ~w(border focus icon text)},
+    {"/settings/call-log", ~w(focus icon text)},
+    {"/fixtures/core?flashes", ~w(focus icon text)}
   ]
 
-  test "every rendered text, icon and focus ring meets WCAG 2.2 AA contrast in both themes",
+  test "every rendered text, icon, empty field and focus ring meets WCAG 2.2 AA contrast in both themes",
        %{conn: conn} = context do
     put_install(context, features: [PlatformFeature, Core, Integration])
     :ok = Credentials.put("fixture_feed", "fixture-secret")
@@ -216,11 +225,11 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   end
 
   defp assert_pages_contrast(conn, theme) do
-    Enum.reduce(@pages, conn, fn page, conn ->
+    Enum.reduce(@pages, conn, fn {page, kinds}, conn ->
       conn
       |> visit(page)
       |> assert_has("[data-phx-main].phx-connected")
-      |> assert_contrast(page, theme, ~w(focus icon text))
+      |> assert_contrast(page, theme, kinds)
     end)
   end
 

@@ -56,7 +56,7 @@ defmodule LanternhallWeb.Plugs.SecurityHeaders do
         "connect-src 'self'",
         "manifest-src 'self'",
         "base-uri 'none'",
-        "form-action 'self'",
+        "form-action 'none'",
         "frame-ancestors 'none'"
       ],
       "; "

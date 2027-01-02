@@ -48,6 +48,12 @@ defmodule LanternhallWeb.ConnCase do
     on_exit(fn -> store_install(config) end)
   end
 
+  def put_log_level(%{async: false}, level) do
+    previous = Logger.level()
+    on_exit(fn -> Logger.configure(level: previous) end)
+    Logger.configure(level: level)
+  end
+
   def put_static_manifest(%{async: false, tmp_dir: tmp_dir}, latest) do
     manifest = Path.join(tmp_dir, "cache_manifest.json")
     File.write!(manifest, JSON.encode!(%{latest: latest, digests: %{}}))

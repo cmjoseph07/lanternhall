@@ -24,12 +24,6 @@ defmodule Lanternhall.Platform.Features do
   @spec all() :: [module()]
   def all, do: Application.fetch_env!(:lanternhall, :features)
 
-  @doc """
-  Checks the registry itself: each entry implements the behaviour and its callbacks
-  return the shapes the behaviour names, ids are unique, dependencies exist, are `:core`
-  or of the dependent's kind and form no cycle, and no two owners claim the same install
-  config key.
-  """
   @spec validate([module()]) :: :ok | {:error, [Config.error()]}
   def validate(features) do
     problems =

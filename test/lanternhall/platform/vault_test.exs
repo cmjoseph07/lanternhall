@@ -21,8 +21,18 @@ defmodule Lanternhall.Platform.VaultTest do
     assert Vault.decrypt(@encrypted_by_node, "fixture_feed") == {:ok, "https://example.com/a.ics"}
   end
 
-  test "encrypts the same value to other bytes each time" do
-    refute Vault.encrypt("s3cr3t", "fixture_feed") == Vault.encrypt("s3cr3t", "fixture_feed")
+  test "takes 12 new random bytes as the nonce each time it encrypts, whatever the seed of :rand" do
+    nonces =
+      for _ <- 1..1_000 do
+        :rand.seed(:exsss, {1, 2, 3})
+        binary_part(Vault.encrypt("s3cr3t", "fixture_feed"), 0, 12)
+      end
+
+    assert Enum.uniq(nonces) == nonces
+
+    for position <- 0..11 do
+      assert nonces |> Enum.uniq_by(&:binary.at(&1, position)) |> length() > 100
+    end
   end
 
   test "does not decrypt a value under another name" do

@@ -249,11 +249,8 @@ defmodule Lanternhall.Platform.FeaturesTest do
     end
 
     test "accepts credentials of the shape the behaviour names" do
-      for name <- ["a", "fixture", "fixture_2", "a__"] do
-        Process.put(Invalid.CredentialsFromProcess, [
-          @credential,
-          %{@credential | name: name <> "_b"}
-        ])
+      for name <- ["a", "z", "fixture_2", "a__"] do
+        Process.put(Invalid.CredentialsFromProcess, [@credential, %{@credential | name: name}])
 
         assert {name, Features.validate([Invalid.CredentialsFromProcess])} == {name, :ok}
       end

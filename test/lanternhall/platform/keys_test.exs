@@ -33,6 +33,19 @@ defmodule Lanternhall.Platform.KeysTest do
     String.split(Exception.message(error), "\n")
   end
 
+  defp create_missing_while(env, look) do
+    fn -> Keys.create_missing!(env) end |> Task.async() |> look_until_it_ends(look)
+  end
+
+  defp look_until_it_ends(run, look) do
+    look.()
+
+    case Task.yield(run, 0) do
+      {:ok, created} -> created
+      nil -> look_until_it_ends(run, look)
+    end
+  end
+
   describe "load!/1" do
     test "reads the vault key as bytes and the other two as written", %{env: env, dir: dir} do
       write_keys(dir)
@@ -185,6 +198,22 @@ defmodule Lanternhall.Platform.KeysTest do
 
       assert Enum.all?(keys, &(&1 =~ ~r/\A[0-9a-f]{64}\n\z/))
       assert Enum.uniq(keys) == keys
+
+      for key <- keys do
+        bytes = key |> String.trim() |> Base.decode16!(case: :lower) |> :binary.bin_to_list()
+        assert length(Enum.uniq(bytes)) > 16
+      end
+    end
+
+    test "writes other keys each time, whatever the seed of :rand", %{env: env, dir: dir} do
+      [first, second] =
+        for _ <- 1..2 do
+          File.rm_rf!(dir)
+          :rand.seed(:exsss, {1, 2, 3})
+          for path <- Keys.create_missing!(env), do: File.read!(path)
+        end
+
+      assert first -- second == first
     end
 
     test "writes keys that load!/1 takes", %{env: env, dir: dir} do
@@ -210,12 +239,46 @@ defmodule Lanternhall.Platform.KeysTest do
       assert %{File.stat!(path) | atime: before.atime} == before
     end
 
-    test "writes nothing the second time", %{env: env} do
+    test "writes nothing the second time", %{env: env, dir: dir} do
       paths = Keys.create_missing!(env)
       keys = Enum.map(paths, &File.read!/1)
 
-      assert Keys.create_missing!(env) == []
+      look = fn -> assert Enum.sort(File.ls!(dir)) == Enum.sort(@files) end
+
+      assert create_missing_while(env, look) == []
       assert Enum.map(paths, &File.read!/1) == keys
+    end
+
+    test "writes each key once when several runs meet", %{env: env, dir: dir} do
+      runs = for _ <- 1..8, do: Task.async(fn -> Keys.create_missing!(env) end)
+      created = runs |> Task.await_many() |> Enum.concat()
+
+      assert Enum.sort(created) == Path.wildcard(Path.join(dir, "*"))
+    end
+
+    test "shows no key file before it is whole and closed to others", %{env: env, dir: dir} do
+      paths = Enum.map(@files, &Path.join(dir, &1))
+
+      look = fn ->
+        for path <- paths, {:ok, %{size: size, mode: mode}} <- [File.stat(path)] do
+          assert {path, size, Bitwise.band(mode, 0o777)} == {path, 65, 0o600}
+        end
+      end
+
+      for _round <- 1..20 do
+        assert create_missing_while(env, look) == paths
+        File.rm_rf!(dir)
+      end
+    end
+
+    test "writes nothing beside the keys folder, not even for a moment", %{env: env, dir: dir} do
+      beside = dir |> Path.dirname() |> Path.join("*")
+      look = fn -> assert Path.wildcard(beside, match_dot: true) -- [dir] == [] end
+
+      for _round <- 1..20 do
+        create_missing_while(env, look)
+        File.rm_rf!(dir)
+      end
     end
 
     test "does not write through a link that leads nowhere", %{env: env, dir: dir} do

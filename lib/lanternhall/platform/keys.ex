@@ -37,7 +37,11 @@ defmodule Lanternhall.Platform.Keys do
     File.mkdir_p!(dir)
     File.chmod!(dir, @dir_mode)
 
-    for {_key, file} <- @files, path = Path.join(dir, file), create(path) == :ok, do: path
+    for {_key, file} <- @files,
+        path = Path.join(dir, file),
+        not File.exists?(path),
+        created?(path),
+        do: path
   end
 
   defp dir!(env) do
@@ -48,14 +52,16 @@ defmodule Lanternhall.Platform.Keys do
   end
 
   @sobelow_skip ["Traversal.FileModule"]
-  defp create(path) do
-    case File.write(path, "", [:exclusive]) do
-      :ok ->
-        File.chmod!(path, @file_mode)
-        File.write!(path, [new_digits(), "\n"])
+  defp created?(path) do
+    draft = path <> "." <> Base.encode16(:crypto.strong_rand_bytes(8))
+    File.write!(draft, [new_digits(), "\n"], [:sync])
+    File.chmod!(draft, @file_mode)
+    linked = File.ln(draft, path)
+    File.rm!(draft)
 
-      {:error, :eexist} ->
-        :exists
+    case linked do
+      :ok -> true
+      {:error, :eexist} -> false
     end
   end
 

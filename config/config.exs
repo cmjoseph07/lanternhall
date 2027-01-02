@@ -87,7 +87,7 @@ config :logger, :default_formatter,
   metadata: [:request_id, :origin]
 
 config :phoenix, :json_library, Jason
-config :phoenix, :filter_parameters, ["password", "secret"]
+config :phoenix, :filter_parameters, ["password", "secret", "token"]
 
 # Keep this last: a later Config.config/3 call wins, so one below would override the env's file.
 import_config "#{config_env()}.exs"

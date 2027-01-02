@@ -83,6 +83,12 @@ defmodule Lanternhall.EnvConfigTest do
              ]
     end
 
+    for env <- [:dev, :prod] do
+      test "#{env} opens its file with the settings of test" do
+        assert database_settings(unquote(env)) == database_settings(:test)
+      end
+    end
+
     test "the running test repo uses lanternhall_test.db" do
       assert Lanternhall.Repo.config()[:database] == Path.join(@repo_root, "lanternhall_test.db")
     end
@@ -90,6 +96,14 @@ defmodule Lanternhall.EnvConfigTest do
     test "prod stops when DATABASE_PATH is unset" do
       assert_raise RuntimeError, ~r/DATABASE_PATH is missing/, fn ->
         app_config(:prod, %{"DATABASE_PATH" => nil})
+      end
+    end
+  end
+
+  describe "the log" do
+    for env <- [:dev, :prod] do
+      test "#{env} hides the same parameters as test" do
+        assert hidden_parameters(unquote(env)) == hidden_parameters(:test)
       end
     end
   end
@@ -241,11 +255,21 @@ defmodule Lanternhall.EnvConfigTest do
     for env <- [:dev, :test, :prod], do: {env, app_config(env)[key] not in [nil, false]}
   end
 
-  defp app_config(env, vars \\ %{}) do
+  defp database_settings(env) do
+    app_config(env)[Lanternhall.Repo]
+    |> Keyword.take([:journal_mode, :busy_timeout, :secure_delete])
+    |> Enum.sort()
+  end
+
+  defp hidden_parameters(env), do: config(env)[:phoenix][:filter_parameters]
+
+  defp app_config(env, vars \\ %{}), do: config(env, vars)[:lanternhall]
+
+  defp config(env, vars \\ %{}) do
     with_env_vars(Map.merge(@default_vars, vars), fn ->
       compile_time = Config.Reader.read!(Path.join(@config_dir, "config.exs"), env: env)
       runtime = Config.Reader.read!(Path.join(@config_dir, "runtime.exs"), env: env)
-      Config.Reader.merge(compile_time, runtime)[:lanternhall]
+      Config.Reader.merge(compile_time, runtime)
     end)
   end
 

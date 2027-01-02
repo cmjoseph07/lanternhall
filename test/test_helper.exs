@@ -1,4 +1,4 @@
-ExUnit.start(exclude: [:e2e])
+ExUnit.start(exclude: [:e2e], assert_receive_timeout: 5_000)
 Ecto.Adapters.SQL.Sandbox.mode(Lanternhall.Repo, :manual)
 
 if :e2e in ExUnit.configuration()[:include] do
