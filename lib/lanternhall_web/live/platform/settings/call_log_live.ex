@@ -94,9 +94,7 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
               class="border-t border-base-300 align-top"
             >
               <td class="py-2 pe-4 font-mono text-xs leading-5 whitespace-nowrap">
-                <time datetime={DateTime.to_iso8601(entry.inserted_at)}>
-                  {local_time(entry.inserted_at, @time_zone)}
-                </time>
+                <.local_time at={entry.inserted_at} time_zone={@time_zone} />
               </td>
               <td class="py-2 pe-4">
                 <div class="font-mono text-xs leading-5 break-all">
@@ -225,10 +223,6 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
     do: for(outcome <- CallLog.outcomes(), do: {outcome_label(outcome), outcome})
 
   defp outcome_label(outcome), do: Map.fetch!(@outcome_labels, outcome)
-
-  defp local_time(%DateTime{} = time, time_zone) do
-    time |> DateTime.shift_zone!(time_zone) |> Calendar.strftime("%Y-%m-%d %H:%M:%S")
-  end
 
   defp bytes(count) when count < 1_000, do: "#{count} B"
   defp bytes(count) when count < 999_950, do: "#{Float.round(count / 1_000, 1)} kB"

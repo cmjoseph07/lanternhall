@@ -1,8 +1,13 @@
 defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   use LanternhallWeb.E2ECase
 
+  import LanternhallWeb.ConnCase, only: [put_install: 2]
+
   alias Lanternhall.Fixtures.Calls
-  alias Lanternhall.Platform.CallLog
+  alias Lanternhall.Fixtures.Features.{Core, Integration}
+  alias Lanternhall.Platform.{CallLog, Credentials, PlatformFeature}
+  alias Lanternhall.Platform.Credentials.Credential
+  alias Lanternhall.Repo
   alias PhoenixTest.Playwright
 
   @dark "lanternhall-dark"
@@ -150,10 +155,23 @@ defmodule LanternhallWeb.E2E.Platform.ContrastTest do
   })
   """
 
-  @pages ["/", "/settings", "/settings/call-log", "/fixtures/core?flashes"]
+  @pages [
+    "/",
+    "/settings",
+    "/settings/credentials",
+    "/settings/call-log",
+    "/fixtures/core?flashes"
+  ]
 
   test "every rendered text, icon and focus ring meets WCAG 2.2 AA contrast in both themes",
-       %{conn: conn} do
+       %{conn: conn} = context do
+    put_install(context, features: [PlatformFeature, Core, Integration])
+    :ok = Credentials.put("fixture_feed", "fixture-secret")
+    Repo.update_all(Credential, set: [value: "no encrypted value"])
+    :ok = Credentials.put("fixture_token", "fixture-secret")
+
+    assert Enum.map(Credentials.list(), & &1.status) == [:undecryptable, :set, :missing]
+
     for {status, outcome} <- [
           {200, :ok},
           {500, :http_error},

@@ -31,14 +31,7 @@ defmodule Lanternhall.RepoTest do
   # connection holds the write lock. With no timeout the write fails at once.
   test "a write waits for another connection's lock instead of failing", %{tmp_dir: tmp_dir} do
     database = Path.join(tmp_dir, "locked.db")
-
-    repo =
-      start_supervised!(
-        {Lanternhall.Repo,
-         name: nil, database: database, pool: DBConnection.ConnectionPool, pool_size: 1}
-      )
-
-    Lanternhall.Repo.put_dynamic_repo(repo)
+    start_repo(database)
     Lanternhall.Repo.query!("CREATE TABLE notes (body TEXT)")
 
     {:ok, locker} = Driver.open(database)
@@ -52,6 +45,29 @@ defmodule Lanternhall.RepoTest do
 
   test "the repo is given a busy timeout of 2 seconds" do
     assert Lanternhall.Repo.config()[:busy_timeout] == 2000
+  end
+
+  test "a deleted value is gone from the database file", %{tmp_dir: tmp_dir} do
+    database = Path.join(tmp_dir, "deleted.db")
+    start_repo(database)
+    Lanternhall.Repo.query!("CREATE TABLE notes (body TEXT)")
+    Lanternhall.Repo.query!("INSERT INTO notes VALUES ('a deleted note')")
+    Lanternhall.Repo.query!("PRAGMA wal_checkpoint(TRUNCATE)")
+    assert File.read!(database) =~ "a deleted note"
+
+    Lanternhall.Repo.query!("DELETE FROM notes")
+    Lanternhall.Repo.query!("PRAGMA wal_checkpoint(TRUNCATE)")
+    refute File.read!(database) =~ "a deleted note"
+  end
+
+  defp start_repo(database) do
+    repo =
+      start_supervised!(
+        {Lanternhall.Repo,
+         name: nil, database: database, pool: DBConnection.ConnectionPool, pool_size: 1}
+      )
+
+    Lanternhall.Repo.put_dynamic_repo(repo)
   end
 
   defp journal_mode(database) do

@@ -11,6 +11,13 @@ defmodule Lanternhall.Platform.Features do
 
   require Logger
 
+  @type needed_credential :: %{
+          name: String.t(),
+          label: String.t(),
+          help: String.t(),
+          feature: Feature.id()
+        }
+
   @registry "the feature registry"
 
   @doc "Every feature implementation, in the order `config/config.exs` lists them."
@@ -31,7 +38,8 @@ defmodule Lanternhall.Platform.Features do
         by_id = Map.new(features, &{&1.id(), &1})
 
         duplicate_ids(features) ++
-          dependency_problems(features, by_id) ++ cycle(features) ++ key_clashes(features)
+          dependency_problems(features, by_id) ++
+          cycle(features) ++ key_clashes(features) ++ credential_clashes(features)
       end
 
     case problems do
@@ -131,6 +139,13 @@ defmodule Lanternhall.Platform.Features do
     collect(config.features, :allowed_hosts, config)
   end
 
+  @spec credentials() :: [needed_credential()]
+  def credentials do
+    for feature <- Config.get().features,
+        credential <- returned(feature, :credentials),
+        do: Map.put(credential, :feature, feature.id())
+  end
+
   @doc """
   One supervisor per enabled feature with children, in registry order, with id
   `{:feature, id}`. Child ids then only need to be unique within their feature.
@@ -211,10 +226,13 @@ defmodule Lanternhall.Platform.Features do
       "a list of %Lanternhall.Platform.Palette.Entry{} structs, each id listed once: " <>
         "id, label and group non-empty strings, keywords a list of strings, and action " <>
         "{:navigate, path} with #{@local_path} or " <>
-        "{:event, feature id, name} with a non-empty string name"
+        "{:event, feature id, name} with a non-empty string name",
+    credentials:
+      "a list of maps with exactly the keys name, label and help, each name listed once: " <>
+        "a name that starts with a letter a-z and holds a-z, 0-9 and _ alone, and two non-empty strings"
   ]
 
-  @optional_shapes [:nav_pages, :palette_entries]
+  @optional_shapes [:nav_pages, :palette_entries, :credentials]
 
   defp shape_problems(feature) do
     Enum.flat_map(@shapes, fn {callback, expected} ->
@@ -246,6 +264,11 @@ defmodule Lanternhall.Platform.Features do
   defp valid_shape?(:palette_entries, entries),
     do: list_of?(entries, &palette_entry?/1) and entries == Enum.uniq_by(entries, & &1.id)
 
+  defp valid_shape?(:credentials, credentials) do
+    list_of?(credentials, &credential?/1) and
+      credentials == Enum.uniq_by(credentials, & &1.name)
+  end
+
   defp config_key?({key, validator}), do: is_atom(key) and is_function(validator, 1)
   defp config_key?(_entry), do: false
 
@@ -266,6 +289,13 @@ defmodule Lanternhall.Platform.Features do
   defp palette_action?({:navigate, path}), do: local_path?(path)
   defp palette_action?({:event, feature, name}), do: is_atom(feature) and non_empty_string?(name)
   defp palette_action?(_action), do: false
+
+  defp credential?(%{name: name, label: label, help: help} = credential) do
+    map_size(credential) == 3 and is_binary(name) and name =~ ~r/\A[a-z][a-z0-9_]*\z/ and
+      non_empty_string?(label) and non_empty_string?(help)
+  end
+
+  defp credential?(_credential), do: false
 
   defp local_path?("//" <> _), do: false
   defp local_path?("/" <> _ = path), do: not String.contains?(path, @unsafe_in_local_path)
@@ -392,9 +422,22 @@ defmodule Lanternhall.Platform.Features do
             {key, _validator} <- feature.config_keys(),
             do: {key, inspect(feature.id())}
 
-    for {key, claimant} <- claims,
-        {_key, owner} = List.keyfind(claims, key, 0),
+    clashes(claims, "config key")
+  end
+
+  defp credential_clashes(features) do
+    claims =
+      for feature <- features,
+          credential <- returned(feature, :credentials),
+          do: {credential.name, inspect(feature.id())}
+
+    clashes(claims, "credential")
+  end
+
+  defp clashes(claims, what) do
+    for {name, claimant} <- claims,
+        {_name, owner} = List.keyfind(claims, name, 0),
         owner != claimant,
-        do: "has #{claimant} claim config key #{inspect(key)}, which #{owner} owns"
+        do: "has #{claimant} claim #{what} #{inspect(name)}, which #{owner} owns"
   end
 end

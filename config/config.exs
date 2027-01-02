@@ -22,7 +22,8 @@ config :lanternhall,
 # pooled connections never race to convert it ("database is locked").
 config :lanternhall, Lanternhall.Repo,
   journal_mode: :wal,
-  busy_timeout: 2000
+  busy_timeout: 2000,
+  secure_delete: :on
 
 config :elixir, :time_zone_database, Tz.TimeZoneDatabase
 
@@ -86,6 +87,7 @@ config :logger, :default_formatter,
   metadata: [:request_id, :origin]
 
 config :phoenix, :json_library, Jason
+config :phoenix, :filter_parameters, ["password", "secret"]
 
 # Keep this last: a later Config.config/3 call wins, so one below would override the env's file.
 import_config "#{config_env()}.exs"

@@ -146,6 +146,7 @@ defmodule LanternhallWeb.Nav do
   defp settings_pages do
     [
       %{label: "Install", path: ~p"/settings"},
+      %{label: "Credentials", path: ~p"/settings/credentials"},
       %{label: "Call log", path: ~p"/settings/call-log"}
     ]
   end

@@ -11,6 +11,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
     "Landing",
     "Fixture core",
     "Settings",
+    "Credentials",
     "Call log",
     "Theme: dark",
     "Theme: light",
@@ -93,8 +94,8 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
 
       assert has_element?(palette, option(0), "Pages")
       assert has_element?(palette, option(3), "Settings")
-      assert has_element?(palette, option(4), "Theme")
-      assert has_element?(palette, option(7), "Fixtures")
+      assert has_element?(palette, option(5), "Theme")
+      assert has_element?(palette, option(8), "Fixtures")
     end
 
     test "closes the open dialog", %{palette: palette} do
@@ -172,7 +173,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
     test "lists the matches, best first, and makes the first one active", %{palette: palette} do
       type(palette, "s")
 
-      assert_listed(palette, ["Settings", "Theme: system", "Fixture fields"])
+      assert_listed(palette, ["Settings", "Theme: system", "Credentials", "Fixture fields"])
       assert_active(palette, 0)
     end
 
@@ -272,6 +273,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
         "Call log",
         "Theme: light",
         "Flagpole",
+        "Credentials",
         "Fixture fields"
       ])
 
@@ -388,7 +390,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
     test "stop at the last entry", %{palette: palette} do
       for _ <- 1..10, do: render_hook(palette, "next")
 
-      assert_active(palette, 7)
+      assert_active(palette, 8)
     end
 
     test "leave a list with no match as it is", %{palette: palette} do
@@ -451,7 +453,7 @@ defmodule LanternhallWeb.Platform.PaletteLiveTest do
       assert_redirect(view, ~p"/settings")
     end
 
-    for position <- [8, -1, "0", 1.5, nil] do
+    for position <- [9, -1, "0", 1.5, nil] do
       test "on place #{inspect(position)}, which the list does not hold, runs nothing",
            %{palette: palette} do
         render_hook(palette, "run", %{"position" => unquote(position)})

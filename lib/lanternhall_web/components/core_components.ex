@@ -55,6 +55,17 @@ defmodule LanternhallWeb.CoreComponents do
     """
   end
 
+  attr :at, DateTime, required: true
+  attr :time_zone, :string, required: true
+
+  def local_time(assigns) do
+    ~H"""
+    <time datetime={DateTime.to_iso8601(@at)}>
+      {@at |> DateTime.shift_zone!(@time_zone) |> Calendar.strftime("%Y-%m-%d %H:%M:%S")}
+    </time>
+    """
+  end
+
   def show(js \\ %JS{}, selector) do
     JS.show(js,
       to: selector,

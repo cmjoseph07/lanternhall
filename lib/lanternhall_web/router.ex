@@ -25,6 +25,7 @@ defmodule LanternhallWeb.Router do
 
     live "/", Platform.LandingLive
     live "/settings", Platform.Settings.InstallLive
+    live "/settings/credentials", Platform.Settings.CredentialsLive
     live "/settings/call-log", Platform.Settings.CallLogLive
   end
 

@@ -18,6 +18,8 @@ defmodule Lanternhall.Platform.Feature do
           icon: String.t()
         }
 
+  @type credential :: %{name: String.t(), label: String.t(), help: String.t()}
+
   @typedoc """
   Checks one install config key. It receives `Keyword.fetch/2`'s result for the key, so
   `:error` means the key is absent: return `{:ok, default}` for an optional key, or
@@ -56,10 +58,13 @@ defmodule Lanternhall.Platform.Feature do
 
   @callback allowed_hosts(Config.t()) :: [String.t()]
 
+  @callback credentials() :: [credential()]
+
   @optional_callbacks children: 1,
                       nav_pages: 0,
                       palette_entries: 0,
                       palette_search: 1,
                       cron: 1,
-                      allowed_hosts: 1
+                      allowed_hosts: 1,
+                      credentials: 0
 end

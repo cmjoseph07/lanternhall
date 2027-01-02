@@ -104,7 +104,7 @@ defmodule LanternhallWeb.Platform.ShellTest do
              )
     end
 
-    test "lists Install and then Call log", %{conn: conn} do
+    test "lists Install, Credentials and Call log, in this order", %{conn: conn} do
       {:ok, view, _html} = live(conn, ~p"/settings")
 
       assert has_element?(
@@ -115,11 +115,17 @@ defmodule LanternhallWeb.Platform.ShellTest do
 
       assert has_element?(
                view,
-               ~s|#settings-nav > li:nth-child(2) > a[href="/settings/call-log"]|,
+               ~s|#settings-nav > li:nth-child(2) > a[href="/settings/credentials"]|,
+               "Credentials"
+             )
+
+      assert has_element?(
+               view,
+               ~s|#settings-nav > li:nth-child(3) > a[href="/settings/call-log"]|,
                "Call log"
              )
 
-      refute has_element?(view, "#settings-nav > li:nth-child(3)")
+      refute has_element?(view, "#settings-nav > li:nth-child(4)")
     end
 
     test "is shown, with Settings and Install marked, on a URL with a trailing slash",

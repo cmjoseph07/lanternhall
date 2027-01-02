@@ -106,6 +106,7 @@ defmodule Lanternhall.Platform.KeysTest do
 
     test "stops at every folder that is looser than 0700", %{env: env, dir: dir} do
       write_keys(dir)
+      on_exit(fn -> File.chmod!(dir, 0o700) end)
 
       for mode <- [0o555, 0o740, 0o720, 0o710, 0o704, 0o702, 0o701] do
         File.chmod!(dir, mode)

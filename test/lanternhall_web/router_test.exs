@@ -4,7 +4,7 @@ defmodule LanternhallWeb.RouterTest do
   alias Lanternhall.Platform.Features
   alias LanternhallWeb.{DisabledFeatureError, FeatureGate, Router, StaticReload}
 
-  @platform_routes ~w(/ /settings /settings/call-log /healthz)
+  @platform_routes ~w(/ /settings /settings/credentials /settings/call-log /healthz)
 
   defp pipeline_status(verb, path) do
     conn = build_conn() |> bypass_through(Router) |> dispatch(@endpoint, verb, concrete(path))

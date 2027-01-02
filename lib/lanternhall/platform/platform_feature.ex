@@ -42,6 +42,12 @@ defmodule Lanternhall.Platform.PlatformFeature do
 
     [
       %Entry{
+        id: "credentials",
+        label: "Credentials",
+        group: "Settings",
+        action: {:navigate, "/settings/credentials"}
+      },
+      %Entry{
         id: "call-log",
         label: "Call log",
         group: "Settings",

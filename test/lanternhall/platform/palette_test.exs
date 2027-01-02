@@ -26,6 +26,7 @@ defmodule Lanternhall.Platform.PaletteTest do
                {"Pages", "Landing", {:navigate, "/"}},
                {"Pages", "Fixture core", {:navigate, "/fixtures/core"}},
                {"Pages", "Settings", {:navigate, "/settings"}},
+               {"Settings", "Credentials", {:navigate, "/settings/credentials"}},
                {"Settings", "Call log", {:navigate, "/settings/call-log"}},
                {"Theme", "Theme: dark", {:event, :platform, "theme-dark"}},
                {"Theme", "Theme: light", {:event, :platform, "theme-light"}},

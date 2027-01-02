@@ -28,6 +28,8 @@ defmodule Lanternhall.Platform.FeaturesTest do
     action: {:navigate, "/fixture"}
   }
 
+  @credential %{name: "fixture", label: "Fixture", help: "From the fixture's account page."}
+
   defp config(features, feature_config) do
     %Config{
       path: "/home/someone/.config/lanternhall/config.exs",
@@ -246,6 +248,51 @@ defmodule Lanternhall.Platform.FeaturesTest do
       end
     end
 
+    test "accepts credentials of the shape the behaviour names" do
+      for name <- ["a", "fixture", "fixture_2", "a__"] do
+        Process.put(Invalid.CredentialsFromProcess, [
+          @credential,
+          %{@credential | name: name <> "_b"}
+        ])
+
+        assert {name, Features.validate([Invalid.CredentialsFromProcess])} == {name, :ok}
+      end
+    end
+
+    for {why, credentials} <- [
+          {"that are no list", @credential},
+          {"in an improper list", [@credential | :tail]},
+          {"with an entry that is no map", ["fixture"]},
+          {"without a help text", [Map.delete(@credential, :help)]},
+          {"with a key the behaviour does not name", [Map.put(@credential, :value, "s3cr3t")]},
+          {"with a name listed twice", [@credential, %{@credential | label: "Other"}]},
+          {"with an empty name", [%{@credential | name: ""}]},
+          {"with a name that is no string", [%{@credential | name: :fixture}]},
+          {"with a name that starts with a digit", [%{@credential | name: "2_fixture"}]},
+          {"with a name that starts with an underscore", [%{@credential | name: "_fixture"}]},
+          {"with a name that holds an upper-case letter", [%{@credential | name: "fixtureFeed"}]},
+          {"with a name that holds a letter with an accent", [%{@credential | name: "clé"}]},
+          {"with a name that holds a dash", [%{@credential | name: "fixture-feed"}]},
+          {"with a name that holds a space", [%{@credential | name: "fixture feed"}]},
+          {"with a name that ends in a line break", [%{@credential | name: "fixture\n"}]},
+          {"with an empty label", [%{@credential | label: ""}]},
+          {"with a label that is no string", [%{@credential | label: nil}]},
+          {"with an empty help text", [%{@credential | help: ""}]},
+          {"with a help text that is no string", [%{@credential | help: :fixture}]}
+        ] do
+      test "refuses credentials #{why}" do
+        credentials = unquote(Macro.escape(credentials))
+        Process.put(Invalid.CredentialsFromProcess, credentials)
+
+        assert registry_problems([Invalid.CredentialsFromProcess]) == [
+                 "has Lanternhall.Fixtures.Features.Invalid.CredentialsFromProcess.credentials/0 return " <>
+                   inspect(credentials) <>
+                   "; it must be a list of maps with exactly the keys name, label and help, each name listed once: " <>
+                   "a name that starts with a letter a-z and holds a-z, 0-9 and _ alone, and two non-empty strings"
+               ]
+      end
+    end
+
     test "refuses a module that does not implement the behaviour" do
       assert registry_problems([PlatformFeature, String, :no_such_module]) == [
                "lists String, which does not implement Lanternhall.Platform.Feature",
@@ -312,6 +359,17 @@ defmodule Lanternhall.Platform.FeaturesTest do
       assert registry_problems([Core, Personal, Invalid.KeyClash]) == [
                "has :fixture_key_clash claim config key :port, which platform owns",
                "has :fixture_key_clash claim config key :fixture_greeting, which :fixture_personal owns"
+             ]
+    end
+
+    test "refuses a credential that another feature already owns" do
+      Process.put(Invalid.CredentialsFromProcess, [
+        @credential,
+        %{@credential | name: "fixture_token"}
+      ])
+
+      assert registry_problems([Core, Personal, Invalid.CredentialsFromProcess]) == [
+               ~s(has :fixture_credentials_from_process claim credential "fixture_token", which :fixture_core owns)
              ]
     end
   end
@@ -472,6 +530,7 @@ defmodule Lanternhall.Platform.FeaturesTest do
   describe "palette_entries/0" do
     test "lists the enabled features' entries in registry order" do
       assert Enum.map(Features.palette_entries(), &{&1.group, &1.label, &1.action}) == [
+               {"Settings", "Credentials", {:navigate, "/settings/credentials"}},
                {"Settings", "Call log", {:navigate, "/settings/call-log"}},
                {"Theme", "Theme: dark", {:event, :platform, "theme-dark"}},
                {"Theme", "Theme: light", {:event, :platform, "theme-light"}},
@@ -519,6 +578,21 @@ defmodule Lanternhall.Platform.FeaturesTest do
       [host] = Integration.allowed_hosts(Config.get())
 
       refute host in Features.allowed_hosts()
+    end
+  end
+
+  describe "credentials/0" do
+    test "lists what the enabled features declare, each with the feature that needs it" do
+      assert Enum.map(Features.credentials(), &{&1.name, &1.label, &1.feature}) == [
+               {"fixture_feed", "Fixture feed", :fixture_core},
+               {"fixture_token", "Fixture token", :fixture_core}
+             ]
+    end
+
+    test "leaves out the credentials of a feature the install leaves disabled" do
+      [credential] = Integration.credentials()
+
+      refute credential.name in Enum.map(Features.credentials(), & &1.name)
     end
   end
 

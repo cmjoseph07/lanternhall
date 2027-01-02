@@ -40,6 +40,22 @@ defmodule Lanternhall.Fixtures.Features.Core do
   end
 
   @impl true
+  def credentials do
+    [
+      %{
+        name: "fixture_feed",
+        label: "Fixture feed",
+        help: "The address of the feed, from its account page."
+      },
+      %{
+        name: "fixture_token",
+        label: "Fixture token",
+        help: "A token that can read, from the developer settings."
+      }
+    ]
+  end
+
+  @impl true
   def nav_pages do
     [
       %{

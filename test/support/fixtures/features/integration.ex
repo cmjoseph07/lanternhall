@@ -21,4 +21,15 @@ defmodule Lanternhall.Fixtures.Features.Integration do
 
   @impl true
   def allowed_hosts(_config), do: ["api.fixture-integration.test"]
+
+  @impl true
+  def credentials do
+    [
+      %{
+        name: "fixture_integration_key",
+        label: "Fixture integration key",
+        help: "The key of the integration."
+      }
+    ]
+  end
 end
