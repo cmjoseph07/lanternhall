@@ -3,6 +3,7 @@ defmodule Lanternhall.Fixtures.Features.Core do
   @behaviour Lanternhall.Platform.Feature
 
   alias Lanternhall.Fixtures.Features.{SearchWatch, Worker}
+  alias Lanternhall.Platform.Config
   alias Lanternhall.Platform.Palette.Entry
 
   @impl true
@@ -28,7 +29,7 @@ defmodule Lanternhall.Fixtures.Features.Core do
   end
 
   @impl true
-  def allowed_hosts(_config) do
+  def allowed_hosts(%Config{}) do
     [
       "api.fixture-core.test",
       "api.fixture-core.test:8443",

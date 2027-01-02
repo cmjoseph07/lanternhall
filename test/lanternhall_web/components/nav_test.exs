@@ -76,6 +76,10 @@ defmodule LanternhallWeb.NavTest do
     test "is not shown outside Settings" do
       assert marks([page(1), @settings], "/page-1") == [{"Page", ["page"]}]
       assert marks([page(1), @settings], "/settings-old") == []
+
+      for path <- ["/page-1", "/settings-old"] do
+        assert Enum.empty?(links([page(1), @settings], path, "#settings-nav"))
+      end
     end
   end
 

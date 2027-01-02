@@ -48,18 +48,29 @@ defmodule Lanternhall.Platform.CallLogTest do
              ] = Repo.all(Entry)
     end
 
-    test "keeps the first 2,000 bytes of a text, and no half of a character" do
+    test "keeps the first 2,000 bytes of every text, and no half of a character" do
+      fields = [:feature, :method, :host, :path, :origin]
+
       for {text, bytes} <- [
             {String.duplicate("a", 2_000), 2_000},
             {String.duplicate("a", 2_001), 2_000},
             {"a" <> String.duplicate("\u0301", 1_000), 1_999},
             {"a" <> String.duplicate("é", 1_000), 1_999}
           ] do
-        entry = Repo.reload!(CallLog.record(%{@call | host: text, path: text}, @now))
+        call = Map.merge(@call, Map.new(fields, &{&1, text}))
+        entry = Repo.reload!(CallLog.record(call, @now))
 
-        assert entry.host == binary_part(text, 0, bytes)
-        assert entry.path == binary_part(text, 0, bytes)
+        for field <- fields do
+          assert {field, Map.fetch!(entry, field)} == {field, binary_part(text, 0, bytes)}
+        end
       end
+    end
+
+    test "repairs a text before it cuts it" do
+      path = "\xE9" <> String.duplicate("a", 2_000)
+      entry = Repo.reload!(CallLog.record(%{@call | path: path}, @now))
+
+      assert entry.path == "\uFFFD" <> String.duplicate("a", 1_997)
     end
 
     test "refuses a call that lacks any other field" do

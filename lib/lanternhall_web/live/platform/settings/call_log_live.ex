@@ -177,12 +177,12 @@ defmodule LanternhallWeb.Platform.Settings.CallLogLive do
 
   defp filter_select(assigns) do
     ~H"""
-    <label for={@id} class="flex items-center gap-2 text-sm">
+    <label for={@id} class="flex max-w-full items-center gap-2 text-sm">
       <span class="text-base-content/70">{@label}</span>
       <select
         id={@id}
         name={@field.name}
-        class="rounded-field border border-base-content/20 bg-base-200 py-1.5 ps-2 pe-8 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        class="min-w-0 text-ellipsis rounded-field border border-base-content/20 bg-base-200 py-1.5 ps-2 pe-8 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         {Form.options_for_select(@options, @field.value)}
       </select>

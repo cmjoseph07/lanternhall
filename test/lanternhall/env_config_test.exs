@@ -96,6 +96,13 @@ defmodule Lanternhall.EnvConfigTest do
       assert flag_per_env(:fixture_routes) == [dev: false, test: true, prod: false]
     end
 
+    test "only test holds Oban's jobs back and answers the client's calls with a stub" do
+      assert for(env <- [:dev, :test, :prod], do: app_config(env)[Oban][:testing]) ==
+               [nil, :manual, nil]
+
+      assert flag_per_env(Lanternhall.Platform.HTTP) == [dev: false, test: true, prod: false]
+    end
+
     test "only dev compiles the LiveDashboard route" do
       assert flag_per_env(:dev_routes) == [dev: true, test: false, prod: false]
     end

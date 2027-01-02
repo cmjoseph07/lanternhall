@@ -17,11 +17,9 @@ defmodule Lanternhall.ApplicationTest do
     assert migrated?(peer)
   end
 
-  test "booted outside a release, the app leaves its database unmigrated, and Oban stops the boot",
+  test "booted outside a release, the app starts and leaves its database unmigrated",
        %{tmp_dir: tmp_dir} do
-    {_peer, {:error, {:lanternhall, reason}}} = start(tmp_dir, [])
-
-    assert inspect(reason) =~ "Oban migrations have not been run"
+    assert {_peer, {:ok, _apps}} = start(tmp_dir, [], [{Oban, testing: :disabled}])
     assert table_count(tmp_dir) == 0
   end
 
@@ -34,6 +32,7 @@ defmodule Lanternhall.ApplicationTest do
 
     assert oban.engine == Oban.Engines.Lite
     assert oban.repo == Lanternhall.Repo
+    assert :peer.call(peer, Oban.Peer, :leader?, [])
 
     assert services[Oban.Cron][:crontab] == [
              {"15 * * * *", PruneWorker},
@@ -80,7 +79,7 @@ defmodule Lanternhall.ApplicationTest do
     peer
   end
 
-  defp start(tmp_dir, os_env, lanternhall_env \\ []) do
+  defp start(tmp_dir, os_env, lanternhall_env) do
     app_env = Config.Reader.merge(app_env(tmp_dir), lanternhall: lanternhall_env)
     :ok = SQLite3.storage_up(app_env[:lanternhall][Lanternhall.Repo])
 

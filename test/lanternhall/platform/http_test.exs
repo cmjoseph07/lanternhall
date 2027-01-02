@@ -485,6 +485,38 @@ defmodule Lanternhall.Platform.HTTPTest do
       refute inspect(rows()) =~ "s3cret"
     end
 
+    test "logs no body, and no header of the answer" do
+      Req.Test.expect(HTTP, fn conn ->
+        conn
+        |> Plug.Conn.put_resp_header("set-cookie", "session=s3cret-in-header")
+        |> Plug.Conn.send_resp(200, "s3cret-in-answer")
+      end)
+
+      log =
+        capture_log(fn ->
+          {:ok, _response} =
+            HTTP.request(:fixture_core,
+              method: :post,
+              url: "https://api.fixture-core.test/items",
+              body: "s3cret-in-body"
+            )
+        end)
+
+      refute log =~ "s3cret"
+      refute inspect(rows()) =~ "s3cret"
+    end
+
+    test "writes no user name, password or fragment of a URL" do
+      answer(200, "")
+
+      {:ok, _response} =
+        HTTP.request(:fixture_core,
+          url: "https://user:s3cret@api.fixture-core.test:443/items#s3cret"
+        )
+
+      assert [%Entry{host: "api.fixture-core.test", path: "/items"}] = rows()
+    end
+
     test "hides a marked header whatever the spelling of its mark" do
       show_request_after_its_try()
 

@@ -201,6 +201,22 @@ defmodule LanternhallWeb.E2E.Platform.CallLogTest do
         end)
       end
     end
+
+    for width <- [1024, 1280, 1920] do
+      @tag browser_context_opts: [viewport: %{width: width, height: 768}]
+      test "at #{width} px a host of 253 characters leaves the page as wide as the window",
+           %{conn: conn} do
+        CallLog.record(%{@call | host: String.duplicate("a", 253)}, DateTime.utc_now())
+
+        conn
+        |> open(~p"/settings/call-log")
+        |> assert_has("#call-log-rows tr", count: 1)
+        |> Playwright.evaluate(
+          "document.documentElement.scrollWidth",
+          &assert(&1 == unquote(width))
+        )
+      end
+    end
   end
 
   describe "the empty Call log" do
