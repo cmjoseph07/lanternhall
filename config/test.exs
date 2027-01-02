@@ -9,8 +9,11 @@ config :lanternhall, LanternhallWeb.Endpoint,
   url: [host: "localhost", port: 4002],
   http: [port: 4002],
   check_origin: ["//localhost:4002"],
-  secret_key_base: "xxUAB/U3HD+Ud+Xn9HKZsLfjW/4xEpYNQnEfIRzIISlidURDmJVFFGTAN0i9bF9g",
+  secret_key_base: String.pad_trailing("fake-test-secret-key-base", 64, "-"),
   server: true
+
+config :lanternhall, Lanternhall.Platform.Vault,
+  key: String.pad_trailing("fake-test-vault-key", 32, "-")
 
 config :lanternhall, fixture_routes: true
 

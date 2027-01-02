@@ -635,11 +635,7 @@ defmodule Lanternhall.Platform.ConfigTest do
     test "has no default without HOME" do
       for env <- [%{}, %{"HOME" => "", "XDG_CONFIG_HOME" => "rel"}] do
         assert Config.path(env) ==
-                 {:error,
-                  [
-                    {"LANTERNHALL_CONFIG",
-                     "is required because neither XDG_CONFIG_HOME nor HOME is set"}
-                  ]}
+                 {:error, [{"HOME", "must be set, or XDG_CONFIG_HOME to an absolute path"}]}
       end
     end
   end
@@ -681,7 +677,7 @@ defmodule Lanternhall.Platform.ConfigTest do
         assert_raise RuntimeError, fn -> Config.load!(%{"SECRET" => "s3cr3t"}, @features) end
 
       assert Exception.message(error) ==
-               "lanternhall config: LANTERNHALL_CONFIG is required because neither XDG_CONFIG_HOME nor HOME is set"
+               "lanternhall config: HOME must be set, or XDG_CONFIG_HOME to an absolute path"
     end
   end
 

@@ -12,13 +12,16 @@ config :lanternhall, LanternhallWeb.Endpoint,
   check_origin: ["//localhost:4000"],
   code_reloader: true,
   debug_errors: true,
-  secret_key_base: "KR7S/DTrNMFiC+Vl56Dv5nvv3fAjOZs922HFT155l1f02fz7KlSaue+L2IV5rO0s",
+  secret_key_base: String.pad_trailing("fake-dev-secret-key-base", 64, "-"),
   watchers: [
     esbuild: {Esbuild, :install_and_run, [:lanternhall, ~w(--sourcemap=inline --watch)]},
     # Not Tailwind.install_and_run/2, which runs a download without checking its hash.
     tailwind:
       {Mix.Tasks.Lanternhall.Tailwind.Install, :install_and_run, [:lanternhall, ~w(--watch)]}
   ]
+
+config :lanternhall, Lanternhall.Platform.Vault,
+  key: String.pad_trailing("fake-dev-vault-key", 32, "-")
 
 config :lanternhall, dev_routes: true
 

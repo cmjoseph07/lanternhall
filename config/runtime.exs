@@ -44,18 +44,17 @@ if config_env() == :prod do
     database: database_path,
     pool_size: String.to_integer(System.get_env("POOL_SIZE") || "5")
 
-  secret_key_base =
-    System.get_env("SECRET_KEY_BASE") ||
-      raise """
-      environment variable SECRET_KEY_BASE is missing.
-      You can generate one by calling: mix phx.gen.secret
-      """
-
   port = install.port
 
   config :lanternhall, LanternhallWeb.Endpoint,
     url: [host: "localhost", port: port, scheme: "http"],
     http: [port: port],
-    check_origin: ["//localhost:#{port}"],
-    secret_key_base: secret_key_base
+    check_origin: ["//localhost:#{port}"]
+
+  if System.get_env("RELEASE_COMMAND") != "eval" do
+    keys = Lanternhall.Platform.Keys.load!(System.get_env())
+
+    config :lanternhall, LanternhallWeb.Endpoint, secret_key_base: keys.secret_key_base
+    config :lanternhall, Lanternhall.Platform.Vault, key: keys.vault
+  end
 end

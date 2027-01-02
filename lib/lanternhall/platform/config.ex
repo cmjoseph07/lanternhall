@@ -36,19 +36,24 @@ defmodule Lanternhall.Platform.Config do
   """
   @spec path(env()) :: {:ok, Path.t()} | {:error, [error()]}
   def path(env) do
-    cond do
-      present?(env["LANTERNHALL_CONFIG"]) ->
-        {:ok, Path.expand(env["LANTERNHALL_CONFIG"])}
+    if present?(env["LANTERNHALL_CONFIG"]) do
+      {:ok, Path.expand(env["LANTERNHALL_CONFIG"])}
+    else
+      with {:ok, dir} <- dir(env), do: {:ok, Path.join(dir, "config.exs")}
+    end
+  end
 
+  @spec dir(env()) :: {:ok, Path.t()} | {:error, [error()]}
+  def dir(env) do
+    cond do
       absolute?(env["XDG_CONFIG_HOME"]) ->
-        default_path(env, "XDG_CONFIG_HOME", ["lanternhall", "config.exs"])
+        default_dir(env, "XDG_CONFIG_HOME", ["lanternhall"])
 
       present?(env["HOME"]) ->
-        default_path(env, "HOME", [".config", "lanternhall", "config.exs"])
+        default_dir(env, "HOME", [".config", "lanternhall"])
 
       true ->
-        {:error,
-         [{"LANTERNHALL_CONFIG", "is required because neither XDG_CONFIG_HOME nor HOME is set"}]}
+        {:error, [{"HOME", "must be set, or XDG_CONFIG_HOME to an absolute path"}]}
     end
   end
 
@@ -121,7 +126,7 @@ defmodule Lanternhall.Platform.Config do
   @spec get() :: t()
   def get, do: :persistent_term.get(@persistent_term_key)
 
-  defp default_path(env, variable, rest) do
+  defp default_dir(env, variable, rest) do
     case path_problem(env[variable]) do
       nil -> {:ok, Path.join([env[variable] | rest])}
       reason -> {:error, [{variable, reason}]}

@@ -1,6 +1,8 @@
 defmodule Lanternhall.EnvConfigTest do
   use ExUnit.Case, async: false
 
+  alias Lanternhall.Platform.{Keys, Vault}
+
   @config_dir Path.expand("../../config", __DIR__)
   @repo_root Path.expand("../..", __DIR__)
   @personal_example Path.join(@config_dir, "install/personal.example.exs")
@@ -8,12 +10,19 @@ defmodule Lanternhall.EnvConfigTest do
   @work_install Path.expand("../support/fixtures/install/work.exs", __DIR__)
   @prod_port 4321
   @prod_database "/nonexistent/lanternhall.db"
+  @config_home Path.join(@repo_root, "tmp/env_config_test")
 
   @default_vars %{
     "LANTERNHALL_CONFIG" => @work_install,
     "DATABASE_PATH" => @prod_database,
-    "SECRET_KEY_BASE" => "test-only"
+    "XDG_CONFIG_HOME" => @config_home,
+    "RELEASE_COMMAND" => "start"
   }
+
+  setup_all do
+    File.rm_rf!(@config_home)
+    create_keys(@config_home)
+  end
 
   for {env, port} <- [dev: 4000, test: 4002, prod: @prod_port] do
     describe "#{env} endpoint" do
@@ -54,12 +63,6 @@ defmodule Lanternhall.EnvConfigTest do
     assert names == Enum.uniq(names)
   end
 
-  test "prod stops when SECRET_KEY_BASE is unset" do
-    assert_raise RuntimeError, ~r/SECRET_KEY_BASE is missing/, fn ->
-      app_config(:prod, %{"SECRET_KEY_BASE" => nil})
-    end
-  end
-
   test "prod serves HTTP when PHX_SERVER is set" do
     assert endpoint(:prod, %{"PHX_SERVER" => "true"})[:server] == true
   end
@@ -87,6 +90,52 @@ defmodule Lanternhall.EnvConfigTest do
     test "prod stops when DATABASE_PATH is unset" do
       assert_raise RuntimeError, ~r/DATABASE_PATH is missing/, fn ->
         app_config(:prod, %{"DATABASE_PATH" => nil})
+      end
+    end
+  end
+
+  describe "keys" do
+    test "prod takes them from the key files, and not from SECRET_KEY_BASE" do
+      keys = Keys.load!(%{"XDG_CONFIG_HOME" => @config_home})
+      config = app_config(:prod, %{"SECRET_KEY_BASE" => String.duplicate("env", 32)})
+
+      assert config[LanternhallWeb.Endpoint][:secret_key_base] == keys.secret_key_base
+      assert config[Vault] == [key: keys.vault]
+    end
+
+    for command <- [nil, "start", "start_iex", "daemon", "daemon_iex"] do
+      @tag :tmp_dir
+      test "prod stops without the key files when the release command is #{inspect(command)}",
+           %{tmp_dir: tmp_dir} do
+        vars = %{"XDG_CONFIG_HOME" => tmp_dir, "RELEASE_COMMAND" => unquote(command)}
+        error = assert_raise RuntimeError, fn -> app_config(:prod, vars) end
+
+        for file <- ["vault.key", "secret_key_base", "cookie"] do
+          path = Path.join([tmp_dir, "lanternhall", "keys", file])
+          assert Exception.message(error) =~ "lanternhall config: #{path} does not exist"
+        end
+      end
+    end
+
+    @tag :tmp_dir
+    test "prod has no key at all under the release command eval, which creates the files",
+         %{tmp_dir: tmp_dir} do
+      config = app_config(:prod, %{"XDG_CONFIG_HOME" => tmp_dir, "RELEASE_COMMAND" => "eval"})
+
+      refute Keyword.has_key?(config[LanternhallWeb.Endpoint], :secret_key_base)
+      refute Keyword.has_key?(config, Vault)
+    end
+
+    for env <- [:dev, :test] do
+      test "#{env} uses fixed keys that read as fake" do
+        config = app_config(unquote(env))
+        secret_key_base = config[LanternhallWeb.Endpoint][:secret_key_base]
+        vault_key = config[Vault][:key]
+
+        assert secret_key_base =~ ~r/^fake-#{unquote(env)}-/
+        assert byte_size(secret_key_base) == 64
+        assert vault_key =~ ~r/^fake-#{unquote(env)}-/
+        assert byte_size(vault_key) == 32
       end
     end
   end
@@ -152,7 +201,7 @@ defmodule Lanternhall.EnvConfigTest do
     test "prod without LANTERNHALL_CONFIG reads $XDG_CONFIG_HOME/lanternhall/config.exs",
          %{tmp_dir: tmp_dir} do
       path = Path.join([tmp_dir, "lanternhall", "config.exs"])
-      File.mkdir_p!(Path.dirname(path))
+      create_keys(tmp_dir)
       File.cp!(@work_install, path)
 
       config = app_config(:prod, %{"LANTERNHALL_CONFIG" => nil, "XDG_CONFIG_HOME" => tmp_dir})
@@ -182,6 +231,11 @@ defmodule Lanternhall.EnvConfigTest do
   end
 
   defp endpoint(env, vars \\ %{}), do: app_config(env, vars)[LanternhallWeb.Endpoint]
+
+  defp create_keys(config_home) do
+    _paths = Keys.create_missing!(%{"XDG_CONFIG_HOME" => config_home})
+    :ok
+  end
 
   defp flag_per_env(key) do
     for env <- [:dev, :test, :prod], do: {env, app_config(env)[key] not in [nil, false]}
